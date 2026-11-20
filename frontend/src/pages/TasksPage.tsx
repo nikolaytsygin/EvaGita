@@ -713,7 +713,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           {!loading && Array.from(groups, ([label, group]) => {
             const rows = group.map((task) => (
               <article className={`task-row task-card--${task.status.toLowerCase()}`} key={task.id}>
-                <span className={`task-completion task-completion--${task.status.toLowerCase()}`} aria-label={statusLabels[task.status]}>{task.status === 'DONE' ? '✓' : ''}</span>
                 <div className="task-title-cell">
                   <h3><Link to={`/tasks/${task.id}`}>{task.title}</Link></h3>
                   {task.projectId !== null && <span className="project-pill">Проект: {projects.find((project) => project.id === task.projectId)?.name ?? `#${task.projectId}`}</span>}

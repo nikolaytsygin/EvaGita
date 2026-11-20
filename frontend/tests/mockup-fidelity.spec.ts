@@ -161,3 +161,24 @@ test('project row exposes secondary actions through its overflow menu', async ({
   await expect(actions).toBeFocused()
   await expect(row.getByRole('link', { name: 'Открыть', exact: true })).toBeVisible()
 })
+
+test('task list fits its scroll container and notes use the available sidebar height', async ({ page }) => {
+  await page.goto('/dashboard')
+  const list = page.getByRole('region', { name: 'Список задач' })
+  await expect(list.getByRole('article')).toHaveCount(4)
+  await expect(page.locator('.task-completion')).toHaveCount(0)
+  const measurements = await list.evaluate(element => ({ width: element.clientWidth, scroll: element.scrollWidth,
+    outside: Array.from(element.querySelectorAll('.task-row > *')).some(child => child.getBoundingClientRect().right > element.getBoundingClientRect().right + 1) }))
+  expect(measurements.scroll).toBeLessThanOrEqual(measurements.width)
+  expect(measurements.outside).toBe(false)
+  if (page.viewportSize()!.width >= 900) {
+    const unused = await page.locator('.daily-notes-panel').evaluate(element => {
+      const fields = element.querySelector('.daily-notes-fields')!.getBoundingClientRect()
+      const actions = element.querySelector('.daily-notes-actions')!.getBoundingClientRect()
+      return actions.top - fields.bottom
+    })
+    expect(unused).toBeLessThanOrEqual(24)
+  }
+  await expect(page.getByLabel('Я сегодня')).toBeVisible()
+  await expect(page.getByLabel('Я завтра')).toBeVisible()
+})
