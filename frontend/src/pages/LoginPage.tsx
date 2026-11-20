@@ -81,8 +81,7 @@ export default function LoginPage() {
           <h1 className="auth-wordmark">EvaGita</h1>
           <p className="auth-tagline">ПЛАНЫ <span>·</span> ПРОЕКТЫ <span>·</span> ВДОХНОВЕНИЕ</p>
         </div>
-        <h2>С возвращением</h2>
-        <p className="auth-intro">Войди в свой аккаунт, чтобы продолжить.</p>
+        <h2>Вход в аккаунт</h2>
         {accountNotice && <p className="account-notice" role="status">{accountNotice}</p>}
 
         <form onSubmit={handleSubmit}>

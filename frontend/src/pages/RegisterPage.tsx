@@ -35,8 +35,7 @@ export default function RegisterPage() {
           <h1 className="auth-wordmark">EvaGita</h1>
           <p className="auth-tagline">ПЛАНЫ <span>·</span> ПРОЕКТЫ <span>·</span> ВДОХНОВЕНИЕ</p>
         </div>
-        <h2>Создай своё пространство</h2>
-        <p className="auth-intro">Всего несколько шагов — и можно планировать.</p>
+        <h2>Создание нового аккаунта</h2>
 
         <form onSubmit={handleSubmit}>
           <label>
@@ -72,7 +71,7 @@ export default function RegisterPage() {
           {error && <p className="form-error" role="alert">Не удалось создать аккаунт. Проверь данные и попробуй ещё раз.</p>}
 
           <button type="submit" disabled={loading}>
-            {loading ? 'Создаём аккаунт…' : 'Создать аккаунт →'}
+            {loading ? 'Создаём аккаунт…' : 'Создать аккаунт'}
           </button>
         </form>
 

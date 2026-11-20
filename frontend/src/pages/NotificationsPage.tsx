@@ -18,8 +18,7 @@ const notificationTypeLabels: Record<string, string> = {
 }
 
 const notificationDateFormatter = new Intl.DateTimeFormat('ru-RU', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
+  day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   timeZone: 'Europe/Moscow',
 })
 
@@ -102,7 +101,7 @@ export default function NotificationsPage() {
             <p>Следите за изменениями в задачах.</p>
           </div>
 
-          <strong className="unread-count">
+          <strong className="unread-count visually-hidden">
             Непрочитанных: {unreadCount}
           </strong>
           <button type="button" disabled={loading || unreadCount === 0} onClick={() => void markAllAsRead()}>
@@ -128,7 +127,7 @@ export default function NotificationsPage() {
             onClick={() => setFilter('UNREAD')}
             aria-pressed={filter === 'UNREAD'}
           >
-            Непрочитанные
+            Непрочитанные {unreadCount > 0 && <span className="unread-tab-count">{unreadCount}</span>}
           </button>
         </section>
 
@@ -145,6 +144,7 @@ export default function NotificationsPage() {
                   notification.read ? 'read' : 'unread'
                 }`}
               >
+                {notification.read ? <span className="notification-dot" aria-label="Прочитано" /> : <button className="notification-dot notification-dot--unread" type="button" aria-label="Отметить прочитанным" onClick={() => void handleMarkAsRead(notification.id)} />}
                 <div className="notification-main">
                   <div className="notification-top">
                     <span className="notification-type">
@@ -155,30 +155,15 @@ export default function NotificationsPage() {
                     {typeof notification.taskId === "number" && Number.isSafeInteger(notification.taskId) && notification.taskId > 0 && (
                     <Link to={`/tasks/${notification.taskId}`}>Открыть задачу</Link>
                   )}
-                  {!notification.read && (
-                      <span className="notification-status">
-                        Непрочитано
-                      </span>
-                    )}
                   </div>
 
                   <p>{notification.message}</p>
 
+                </div>
+
                   <time dateTime={notification.createdAt}>
                     {notificationDateFormatter.format(new Date(notification.createdAt))}
                   </time>
-                </div>
-
-                {!notification.read && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleMarkAsRead(notification.id)
-                    }
-                    >
-                    Отметить прочитанным
-                  </button>
-                )}
               </article>
             ))}
           </section>

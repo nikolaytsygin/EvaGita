@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   createTag,
@@ -128,29 +129,25 @@ export default function TagsPage() {
           <button type="button" disabled={saving} onClick={closeEditor}>Отмена</button>
         </form>
       </dialog>
-      <section className="task-filters workspace-card" aria-label="Управление списком тегов">
-        <label>Поиск тегов<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-        <label>Цвет<select value={colorFilter} onChange={(event) => setColorFilter(event.target.value)}>
-          <option value="all">Все теги</option><option value="colored">С цветом</option><option value="plain">Без цвета</option>
-        </select></label>
-        <label>Сортировка<select value={order} onChange={(event) => setOrder(event.target.value)}>
-          <option value="asc">По имени А–Я</option><option value="desc">По имени Я–А</option>
-        </select></label>
-        <label>Представление<select value={view} onChange={(event) => setView(event.target.value)}>
-          <option value="list">Список</option><option value="grid">Сетка</option>
-        </select></label>
+      <section className="tag-toolbar" aria-label="Управление списком тегов">
+        <label className="tag-search"><span className="visually-hidden">Поиск тегов</span><input type="search" placeholder="⌕  Найти тег…" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <details className="tag-view-options"><summary aria-label="Настроить представление тегов"><UiIcon name="filter" /></summary><div>
+          <label>Цвет<select value={colorFilter} onChange={(event) => setColorFilter(event.target.value)}><option value="all">Все теги</option><option value="colored">С цветом</option><option value="plain">Без цвета</option></select></label>
+          <label>Сортировка<select value={order} onChange={(event) => setOrder(event.target.value)}><option value="asc">По имени А–Я</option><option value="desc">По имени Я–А</option></select></label>
+          <label>Представление<select value={view} onChange={(event) => setView(event.target.value)}><option value="list">Список</option><option value="grid">Сетка</option></select></label>
+        </div></details>
       </section>
       {error && <p className="form-error">{error}</p>}
       <section aria-label="Ваши теги" className={view === 'grid' ? 'entity-grid' : undefined}>
         {loading ? <p role="status">Загрузка тегов…</p> : visibleTags.length === 0 && <p>Теги не найдены.</p>}
         {visibleTags.map((tag) => (
           <article className="task-card entity-card tag-card" key={tag.id}>
-            <h2>{tag.color && <span aria-hidden="true" style={{ color: tag.color }}>● </span>}{tag.name}</h2>
-            {tag.description && <p>{tag.description}</p>}
-            {counts && <p>Связанных задач: {counts.get(tag.id) ?? 0}</p>}
+            <h2><span className="tag-name-pill" style={tag.color ? { backgroundColor: `${tag.color}22`, borderColor: `${tag.color}66` } : undefined}>{tag.color && <i aria-hidden="true" style={{ backgroundColor: tag.color }} />}{tag.name}</span></h2>
+            <p className="tag-description">{tag.description || 'Без описания'}</p>
+            {counts && <span className="visually-hidden">Связанных задач: {counts.get(tag.id) ?? 0}</span>}
             <div className="task-actions">
-              <button type="button" onClick={() => openEditor(tag)}>Изменить</button>
-              <button type="button" className="danger-button" onClick={() => void handleDelete(tag.id)}>Удалить</button>
+              <button type="button" aria-label={`Изменить тег «${tag.name}»`} onClick={() => openEditor(tag)}><UiIcon name="edit" /></button>
+              <button type="button" aria-label={`Удалить тег «${tag.name}»`} onClick={() => void handleDelete(tag.id)}><UiIcon name="delete" /></button>
             </div>
           </article>
         ))}

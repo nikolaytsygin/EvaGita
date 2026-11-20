@@ -1,3 +1,4 @@
+import ActionMenu from '../components/ActionMenu'
 import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -135,7 +136,7 @@ function ProjectsPage() {
       <section className="page-hero">
         <div>
           <h1>Проекты</h1>
-          <p>Самостоятельные рабочие пространства для ваших задач.</p>
+          <p>Управление проектами и их настройками.</p>
         </div>
         <button type="button" className="primary-action" onClick={() => createDialog.current?.showModal()}>+ Новый проект</button>
       </section>
@@ -174,7 +175,7 @@ function ProjectsPage() {
       </dialog>
 
       <section className="tasks-list workspace-list">
-        <div className="section-heading">
+        <div className="section-heading visually-hidden">
           <h2>Ваши проекты</h2>
           <span>{projects.length}</span>
         </div>
@@ -233,16 +234,7 @@ function ProjectsPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="task-card-header">
-                      <div>
-                        <h3><Link to={`/projects/${project.id}`}>{project.name}</Link></h3>
-
-                      </div>
-                    </div>
-
-                    {project.description && (
-                      <p className="task-description">{project.description}</p>
-                    )}
+                    <div className="project-summary"><h3><Link to={`/projects/${project.id}`}>{project.name}</Link></h3>{project.description && <p className="task-description">{project.description}</p>}</div>
 
                     <div className="task-actions">
                       <Link className="button-link" to={`/projects/${project.id}`}>Открыть</Link>
@@ -253,13 +245,9 @@ function ProjectsPage() {
                         Изменить
                       </button>
 
-                      <button
-                        type="button"
-                        className="danger-button"
-                        onClick={() => void handleDelete(project.id)}
-                      >
-                        Удалить
-                      </button>
+                      <ActionMenu label={`Действия проекта «${project.name}»`} trigger="⋯">
+                        <button type="button" onClick={() => void handleDelete(project.id)}>Удалить</button>
+                      </ActionMenu>
                     </div>
                   </>
                 )}

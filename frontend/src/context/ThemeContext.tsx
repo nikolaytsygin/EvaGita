@@ -28,7 +28,7 @@ function AccountTheme({ children, storageKey }: { children: ReactNode; storageKe
     setPreviousLocation(key)
     setPreview(null)
   }
-  const theme = pathname === '/settings/appearance' && preview?.key === key ? preview.theme : savedTheme
+  const theme = (pathname === '/settings/appearance' || pathname === '/profile') && preview?.key === key ? preview.theme : savedTheme
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme

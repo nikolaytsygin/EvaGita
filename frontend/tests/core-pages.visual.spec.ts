@@ -7,7 +7,7 @@ const pages = [
   { name: 'projects', path: '/projects', heading: 'Проекты' },
   { name: 'tags', path: '/tags', heading: 'Теги' },
   { name: 'notifications', path: '/notifications', heading: 'Уведомления' },
-  { name: 'profile', path: '/profile', heading: 'Мой профиль' },
+  { name: 'profile', path: '/profile', heading: 'Профиль и настройки' },
 ]
 
 for (const pageDefinition of pages) {
@@ -29,7 +29,9 @@ for (const pageDefinition of pages) {
         await expect(page.getByLabel('Текущий пароль')).toBeVisible()
         await expect(page.getByRole('button', { name: 'Сохранить изменения' })).toBeVisible()
         await expect(page.getByRole('button', { name: 'Изменить пароль' })).toBeVisible()
+        await page.getByRole('button', { name: 'Меню аккаунта' }).click()
         await expect(page.getByRole('link', { name: 'Профиль' })).toHaveClass(/active/)
+        await page.keyboard.press('Escape')
       }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
       expect(overflow).toBe(false)

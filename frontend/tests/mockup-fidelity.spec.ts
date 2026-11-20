@@ -1,0 +1,163 @@
+import { test, expect } from '@playwright/test'
+import { installDashboardMocks, tasksFixture, notificationsFixture } from './dashboard.fixture'
+
+test.use({ locale: 'ru-RU' })
+
+const rows = [
+  { title: 'Подготовить план проекта', status: 'IN_PROGRESS', priority: 'HIGH', projectId: 1 },
+  { title: 'Согласовать материалы', status: 'TODO', priority: 'MEDIUM', projectId: 1 },
+  { title: 'Проверить риски', status: 'TODO', priority: 'MEDIUM', projectId: 2 },
+  { title: 'Обновить дорожную карту', status: 'DONE', priority: 'LOW', projectId: 1 },
+].map((row, index) => ({ ...tasksFixture[0], ...row, id: index + 1, dueDate: '2026-11-20',
+  createdAt: `2026-11-20T${String(12 - index).padStart(2, '0')}:00:00`, description: 'Согласовать этапы и подготовить материалы.',
+  tags: [{ id: 1, name: 'важное' }, { id: 2, name: 'планирование' }],
+}))
+
+test.beforeEach(async ({ page }) => {
+  await installDashboardMocks(page)
+  await page.addInitScript(() => localStorage.setItem('evagita.task-limit.7', '50'))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/api/dashboard', (route) => route.fulfill({ json: { businessDate: '2026-11-20' } }))
+  await page.route('**/api/tasks?**', (route) => route.fulfill({ json: rows }))
+  await page.route('**/api/tasks/1', (route) => route.fulfill({ json: rows[0] }))
+  await page.route('**/api/projects', (route) => route.fulfill({ json: [
+    { id: 1, name: 'Запуск продукта', description: 'Подготовка к запуску и координация.' },
+    { id: 2, name: 'Инфраструктура', description: 'Развитие технической базы и сервисов.' },
+    { id: 3, name: 'Маркетинг', description: 'Продвижение и работа с аудиторией.' },
+  ] }))
+  await page.route('**/api/tags', (route) => route.fulfill({ json: [
+    { id: 1, name: 'важное', color: '#EF646F', description: 'Ключевые задачи с высоким приоритетом.' },
+    { id: 2, name: 'планирование', color: '#00BFA8', description: 'Планы и этапы работы.' },
+    { id: 3, name: 'Личное', color: '#DFBD49', description: 'Личные дела и обязательства.' },
+  ] }))
+  await page.route('**/api/notifications', (route) => route.fulfill({ json: [
+    { id: 1, type: 'TASK_OVERDUE', message: 'Задача «Проверить риски» просрочена.', read: false, createdAt: '2026-11-20T11:27:00Z' },
+    { id: 2, type: 'TASK_CREATED', message: 'Создана задача «Согласовать материалы».', read: false, createdAt: '2026-11-20T08:04:00Z' },
+    { id: 3, type: 'TASK_COMPLETED', message: 'Задача «Обновить дорожную карту» завершена.', read: true, createdAt: '2026-11-19T15:41:00Z' },
+  ] }))
+  await page.route('**/api/daily-notes' , (route) => route.fulfill({ json: {
+    todayNote: 'Сосредоточиться на главном.', tomorrowNote: 'Продолжить работу над проектом.',
+    businessDate: '2026-11-20', updatedAt: '2026-11-20T12:00:00', version: 1,
+  } }))
+  await page.route('**/api/calendar?**', (route) => route.fulfill({ json: {
+    businessDate: '2026-11-20', from: '2026-11-01', to: '2026-11-30', tasks: rows,
+  } }))
+})
+
+for (const [name, url] of [['tasks', '/tasks?dueDateFrom=2026-11-20&dueDateTo=2026-11-20'], ['detail', '/tasks/1'], ['projects', '/projects'], ['tags', '/tags'], ['notifications', '/notifications'], ['profile', '/profile']] as const) {
+  test(`approved board ${name}`, async ({ page }, testInfo) => {
+    if (name === 'tags') await page.route('**/api/tags', (route) => route.fulfill({ json: [
+      { id: 1, name: 'Важное', color: '#EF646F', description: 'Ключевые задачи с высоким приоритетом.' },
+      { id: 2, name: 'Работа', color: '#00BFA8', description: 'Рабочие задачи и проекты.' },
+      { id: 3, name: 'Личное', color: '#DFBD49', description: 'Личные дела и обязательства.' },
+    ] }))
+    await page.goto(url)
+    if (name !== 'profile') { await page.getByRole('grid').waitFor(); await page.getByLabel('Я сегодня').waitFor() }
+    if (name === 'tasks') {
+      const list = page.getByRole('region', { name: 'Список задач' })
+      await expect(list.getByRole('article')).toHaveCount(4)
+      if (page.viewportSize()!.width >= 1200) {
+        const first = list.getByRole('article').first()
+        const title = (await first.locator('.task-title-cell').boundingBox())!
+        const status = (await first.locator('.status-badge').boundingBox())!
+        const priority = (await first.locator('.priority-label').boundingBox())!
+        const date = (await first.locator('.task-date').boundingBox())!
+        expect(title.x).toBeLessThan(status.x); expect(status.x).toBeLessThan(priority.x); expect(priority.x).toBeLessThan(date.x)
+        expect(Math.abs(status.y - priority.y)).toBeLessThan(10)
+      }
+    }
+    if (name === 'detail') await page.getByRole('button', { name: /Изменить задачу/ }).click()
+    if ((name === 'tasks' || name === 'detail') && page.viewportSize()!.width >= 1200) {
+      expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true)
+    }
+    await page.getByRole('button', { name: 'Меню аккаунта' }).click()
+    await expect(page.getByRole('link', { name: 'Профиль', exact: true })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false)
+    await page.screenshot({ path: testInfo.outputPath(`approved-${name}.png`), fullPage: true })
+  })
+}
+
+test('compact filters and account actions are operable with the keyboard', async ({ page }) => {
+  await page.goto('/tasks')
+  await page.getByRole('button', { name: 'Меню аккаунта' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('link', { name: 'Профиль', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Меню аккаунта' })).toBeFocused()
+  await page.getByRole('button', { name: 'Фильтры' }).click()
+  await expect(page.getByLabel('Срок с', { exact: true })).toBeVisible()
+  await page.getByLabel('Срок с', { exact: true }).fill('2026-11-20')
+  await expect(page.getByRole('button', { name: 'Сбросить фильтр срока' })).toBeVisible()
+})
+
+test('inline task editor preserves a 409 draft and replaces it only after confirmation', async ({ page }) => {
+  let current = { ...rows[0], taskVersion: 1 }
+  let writes = 0
+  await page.route('**/api/tasks/1/tags', (route) => route.fulfill({ json: current.tags }))
+  await page.route('**/api/tasks/1', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const data = route.request().postDataJSON()
+      writes += 1
+      if (writes === 1) {
+        expect(data.taskVersion).toBe(1)
+        expect(data.dueDate).toBe('2026-11-21')
+        current = { ...current, title: 'Серверная версия', taskVersion: 2 }
+        await route.fulfill({ status: 409, json: {} })
+      } else {
+        expect(data.taskVersion).toBe(2)
+        current = { ...current, ...data, taskVersion: 3 }
+        await route.fulfill({ json: current })
+      }
+    } else await route.fulfill({ json: current })
+  })
+  await page.goto('/tasks/1')
+  await page.getByRole('button', { name: /Изменить задачу/ }).click()
+  const editor = page.getByRole('dialog', { name: 'Редактирование задачи' })
+  await expect(editor.locator('.date-input-value')).toHaveText('20.11.2026')
+  await editor.getByLabel('Срок выполнения', { exact: true }).fill('2026-11-21')
+  await editor.getByLabel('Название', { exact: true }).fill('Мой несохранённый текст')
+  await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(editor.getByRole('alert')).toContainText('Твой текст сохранён')
+  await expect(editor.getByLabel('Название', { exact: true })).toHaveValue('Мой несохранённый текст')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await editor.getByRole('button', { name: 'Загрузить актуальную версию', exact: true }).click()
+  await expect(editor.getByLabel('Название', { exact: true })).toHaveValue('Мой несохранённый текст')
+  page.once('dialog', (dialog) => dialog.accept())
+  await editor.getByRole('button', { name: 'Загрузить актуальную версию', exact: true }).click()
+  await expect(editor.getByLabel('Название', { exact: true })).toHaveValue('Серверная версия')
+  await editor.getByLabel('Название', { exact: true }).fill('Согласованный план')
+  await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(editor).not.toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Согласованный план', exact: true })).toBeVisible()
+  await expect(page).toHaveURL('/tasks/1')
+  expect(writes).toBe(2)
+})
+
+test('notification read indicator works with keyboard in the unread view', async ({ page }) => {
+  await page.route('**/api/notifications', (route) => route.fulfill({ json: notificationsFixture }))
+  await page.route('**/api/notifications/unread/count', (route) => route.fulfill({ json: 1 }))
+  await page.route('**/api/notifications/1/read', (route) => {
+    expect(route.request().method()).toBe('PATCH')
+    return route.fulfill({ json: { id: 1, type: 'TASK_OVERDUE', message: 'Просрочена', read: true, createdAt: '2026-11-07T08:00:00Z' } })
+  })
+  await page.goto('/notifications')
+  await page.getByRole('button', { name: /Непрочитанные/ }).click()
+  const mark = page.getByRole('button', { name: 'Отметить прочитанным', exact: true })
+  await mark.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Непрочитанных уведомлений нет.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Отметить все как прочитанные' })).toBeDisabled()
+})
+
+
+test('project row exposes secondary actions through its overflow menu', async ({ page }) => {
+  await page.goto('/projects')
+  const row = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Запуск продукта', exact: true }) })
+  await expect(row.getByRole('button', { name: 'Удалить', exact: true })).toHaveCount(0)
+  const actions = row.getByRole('button', { name: 'Действия проекта «Запуск продукта»', exact: true })
+  await actions.click()
+  await expect(row.getByRole('button', { name: 'Удалить', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(actions).toBeFocused()
+  await expect(row.getByRole('link', { name: 'Открыть', exact: true })).toBeVisible()
+})

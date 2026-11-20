@@ -1,3 +1,7 @@
+import DateInput from '../components/DateInput'
+import UiIcon from '../components/UiIcon'
+import TaskRecord from '../components/TaskRecord'
+import ActionMenu from '../components/ActionMenu'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
@@ -44,7 +48,9 @@ export default function TasksPage({ dashboard = false }: { dashboard?: boolean }
   return <TaskWorkspace key={key} dashboard={dashboard} />
 }
 
-function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
+export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; detailTask?: Task }) {
+  const [detailOverride, setDetailOverride] = useState<Task>()
+  const currentDetail = detailOverride ?? detailTask
   const { businessDate } = useOutletContext<{ businessDate: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { user } = useAuth()
@@ -53,6 +59,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
     const stored = localStorage.getItem(limitKey)
     return stored === '10' || stored === '20' || stored === '50' || stored === 'all' ? stored : '20'
   })
+  const [advancedFilters, setAdvancedFilters] = useState(false)
   const [groupBy, setGroupBy] = useState('none')
   const dialog = useRef<HTMLDialogElement>(null)
   const dialogTitle = useId()
@@ -87,15 +94,19 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
 
   useEffect(() => {
     const element = dialog.current
-    if (editorOpen && element && !element.open) element.showModal()
+    if (editorOpen && element && !element.open) {
+      if (detailTask) element.show()
+      else element.showModal()
+    }
     if (!editorOpen && element?.open) element.close()
-  }, [editorOpen])
+  }, [editorOpen, detailTask])
 
   useEffect(() => {
     searchRef.current = search
   }, [search])
 
   const loadTasks = useCallback(async () => {
+    if (detailTask) { setLoading(false); return }
     const request = ++requestSequence.current
     if (invalidDueDateRange) {
       setTasks([])
@@ -134,7 +145,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
     } finally {
       if (request === requestSequence.current) setLoading(false)
     }
-  }, [status, priority, projectId, tagId, dueDateFrom, dueDateTo, invalidDueDateRange])
+  }, [status, priority, projectId, tagId, dueDateFrom, dueDateTo, invalidDueDateRange, detailTask])
 
   useEffect(() => {
     const loadProjects = async () => {
@@ -171,7 +182,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
     }
 
     void load()
-    }, [loadTasks])
+  }, [loadTasks])
 
   const handleSearch = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -233,6 +244,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
         ])
       }
 
+      if (detailTask) setDetailOverride(await getTaskById(detailTask.id))
       setForm(emptyForm)
       setSelectedTagIds([])
       setEditingId(null)
@@ -391,18 +403,22 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
   }
 
   return (
-    <main className="tasks-page workspace-page task-workspace">
+    <main className={`tasks-page workspace-page task-workspace${detailTask ? ' task-detail-workspace' : ''}`}>
+      {currentDetail && <TaskRecord task={currentDetail} projectName={projects.find((project) => project.id === currentDetail.projectId)?.name} onEdit={() => handleEdit(currentDetail)} />}
+      {!detailTask && (
       <header className="page-hero">
-        <h1>{dashboard ? 'Обзор' : 'Задачи'}</h1>
+        <div><h1>{dashboard ? 'Обзор' : 'Задачи'}</h1><p>Управление задачами и сроками</p></div>
         <button type="button" className="primary-action" onClick={() => {
           handleReset()
           setEditorDirty(false)
           setEditorOpen(true)
         }}>+ Новая задача</button>
-      </header>
+      </header>)}
 
       <dialog ref={dialog} className="task-form-section workspace-card task-editor" aria-labelledby={dialogTitle}
+        onKeyDown={(event) => { if (detailTask && event.key === 'Escape') { event.preventDefault(); closeEditor() } }}
         onCancel={(event) => { event.preventDefault(); closeEditor() }}>
+        <button className="editor-close" type="button" aria-label="Закрыть редактор задачи" onClick={closeEditor}>×</button>
         <h2 id={dialogTitle}>
           {editingId === null ? 'Создать задачу' : 'Редактирование задачи'}
         </h2>
@@ -473,16 +489,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
 
           <label>
             Срок выполнения
-            <input
-              type="date"
-              value={form.dueDate ?? ''}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  dueDate: event.target.value || null,
-                })
-              }
-            />
+            <DateInput label="Срок выполнения" value={form.dueDate ?? ''} onChange={(value) => setForm({ ...form, dueDate: value || null })} />
           </label>
 
           <label>
@@ -521,7 +528,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
             ) : tags.length === 0 ? (
               <p>Тегов пока нет.</p>
             ) : (
-              <div className="tag-checkboxes">
+              <details className="tag-selector"><summary>{selectedTagIds.length ? tags.filter((tag) => selectedTagIds.includes(tag.id)).map((tag) => <span className="project-pill" key={tag.id}>{tag.name}</span>) : 'Выбрать теги'}</summary><div className="tag-checkboxes">
                 {tags.map((tag) => (
                   <label key={tag.id} className="tag-checkbox">
                     <input
@@ -540,7 +547,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
                     <span>{tag.name}</span>
                   </label>
                 ))}
-              </div>
+              </div></details>
             )}
           </fieldset>
 
@@ -550,7 +557,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
                 ? 'Сохраняем…'
                 : editingId === null
                   ? 'Создать задачу'
-                  : 'Сохранить изменения задачи'}
+                  : 'Сохранить'}
             </button>
 
             <button type="button" onClick={closeEditor} disabled={saving}>Отмена</button>
@@ -575,24 +582,25 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
       )}
       </dialog>
 
+      {!detailTask && <>
       <section className="task-filters workspace-card">
-        <h2>Поиск и фильтры</h2>
+        <h2 className="visually-hidden">Поиск и фильтры</h2>
 
-        <form onSubmit={handleSearch}>
+        <form className="compact-filters" onSubmit={handleSearch}>
           <label>
-            Название задачи
+            <span className="visually-hidden">Название задачи</span>
             <input
               type="search"
               value={search}
               onChange={(event) =>
                 setSearch(event.target.value)
               }
-              placeholder="Введите название задачи"
+              placeholder="⌕  Найти задачу"
             />
           </label>
 
           <label>
-            Статус
+            <span className="visually-hidden">Статус</span>
             <select
               value={status}
               onChange={(event) =>
@@ -601,7 +609,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
                 )
               }
             >
-              <option value="">Все статусы</option>
+              <option value="">Статус</option>
               <option value="TODO">К выполнению</option>
               <option value="IN_PROGRESS">В работе</option>
               <option value="DONE">Выполнено</option>
@@ -609,7 +617,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
           </label>
 
           <label>
-            Приоритет
+            <span className="visually-hidden">Приоритет</span>
             <select
               value={priority}
               onChange={(event) =>
@@ -618,7 +626,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
                 )
               }
             >
-              <option value="">Все приоритеты</option>
+              <option value="">Приоритет</option>
               <option value="LOW">Низкий</option>
               <option value="MEDIUM">Средний</option>
               <option value="HIGH">Высокий</option>
@@ -626,7 +634,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
           </label>
 
           <label>
-            Проект
+            <span className="visually-hidden">Проект</span>
             <select
               value={projectId}
               onChange={(event) =>
@@ -637,7 +645,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
               <option value="">
                 {projectsLoading
                   ? 'Загрузка проектов…'
-                  : 'Все проекты'}
+                  : 'Проект'}
               </option>
 
               {projects.map((project) => (
@@ -649,7 +657,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
           </label>
 
           <label>
-            Тег
+            <span className="visually-hidden">Тег</span>
             <select
               value={tagId}
               onChange={(event) =>
@@ -658,7 +666,7 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
               disabled={tagsLoading}
             >
               <option value="">
-                {tagsLoading ? 'Загрузка тегов…' : 'Все теги'}
+                {tagsLoading ? 'Загрузка тегов…' : 'Теги'}
               </option>
 
               {tags.map((tag) => (
@@ -669,6 +677,8 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
             </select>
           </label>
 
+          <button className="filter-toggle" type="button" aria-expanded={advancedFilters} onClick={() => setAdvancedFilters(!advancedFilters)}><UiIcon name="filter" />Фильтры</button>
+          <div className="advanced-filters" hidden={!advancedFilters}>
           <label>
             Срок с
             <input type="date" value={dueDateFrom} onChange={(event) => setDueDateFrom(event.target.value)} />
@@ -687,88 +697,34 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
               Сбросить фильтры
             </button>
           </div>
+          </div>
         </form>
       </section>
 
+      {(dueDateFrom || dueDateTo) && <div className="applied-filters"><button type="button" className="date-filter-chip" onClick={clearFilters} aria-label="Сбросить фильтр срока">Срок: {[dueDateFrom, dueDateTo === dueDateFrom ? '' : dueDateTo].filter(Boolean).map((date) => date.split('-').reverse().join('.')).join(' — ')} <span aria-hidden="true">×</span></button></div>}
       {invalidDueDateRange && <p role="alert">Начало диапазона срока должно быть раньше окончания или совпадать с ним.</p>}
       {!editorOpen && error && <p role="alert" className="form-error">{error}</p>}
 
       <section className="tasks-list workspace-list">
-        <div className="task-list-controls">
-          <h2>Ваши задачи <span className="list-count">{visibleTasks.length} / {tasks.length}</span></h2>
-          <label>Группировка
-            <select value={groupBy} onChange={(event) => setGroupBy(event.target.value)}>
-              <option value="none">Без группировки</option>
-              <option value="status">По статусу</option>
-              <option value="dueDate">По сроку</option>
-            </select>
-          </label>
-          <label>Количество задач
-            <select value={limit} onChange={(event) => {
-              const value = event.target.value
-              setLimit(value)
-              localStorage.setItem(limitKey, value)
-            }}>
-              <option value="10">10</option><option value="20">20</option>
-              <option value="50">50</option><option value="all">Все</option>
-            </select>
-          </label>
-        </div>
-
+        <h2 className="visually-hidden">Ваши задачи</h2>
+        <div className="task-column-head" aria-hidden="true"><span>Задача</span><span>Статус</span><span>Приоритет</span><span>Срок</span></div>
         <div className="task-list-scroll" role="region" aria-label="Список задач" tabIndex={0} aria-busy={loading}>
           {loading ? <p role="status">Загрузка задач…</p> : tasks.length === 0 && !error && !invalidDueDateRange ? <p>Задач пока нет.</p> : null}
           {!loading && Array.from(groups, ([label, group]) => {
             const rows = group.map((task) => (
-              <article className={`task-row task-card--${task.status.toLowerCase()} task-card--priority-${task.priority.toLowerCase()}`} key={task.id}>
-                <h3><Link to={`/tasks/${task.id}`}>{task.title}</Link></h3>
-
-                {task.description && (
-                  <p className="task-description">{task.description}</p>
-                )}
-
-                <p>
-                  Статус: <strong>{statusLabels[task.status]}</strong>
-                </p>
-
-                <p>
-                  Приоритет: <strong>{priorityLabels[task.priority]}</strong>
-                </p>
-
-                {task.dueDate && (
-                  <p className={businessDate && task.dueDate < businessDate && task.status !== 'DONE' ? 'task-overdue' : undefined}>Срок: {task.dueDate.split('-').reverse().join('.')}{businessDate && task.dueDate < businessDate && task.status !== 'DONE' && ' · Просрочена'}</p>
-                )}
-
-                {task.projectId !== null && (
-                  <p>
-                    Проект:{' '}
-                    {projects.find(
-                      (project) => project.id === task.projectId
-                    )?.name ?? `#${task.projectId}`}
-                  </p>
-                )}
-
-                {task.tags?.length > 0 && (
-                  <p>
-                    Теги:{' '}
-                    {task.tags
-                      .map((tag) => tag.name)
-                      .join(', ')}
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => handleEdit(task)}
-                >
-                  Изменить
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDelete(task.id)}
-                >
-                  Удалить
-                </button>
+              <article className={`task-row task-card--${task.status.toLowerCase()}`} key={task.id}>
+                <span className={`task-completion task-completion--${task.status.toLowerCase()}`} aria-label={statusLabels[task.status]}>{task.status === 'DONE' ? '✓' : ''}</span>
+                <div className="task-title-cell">
+                  <h3><Link to={`/tasks/${task.id}`}>{task.title}</Link></h3>
+                  {task.projectId !== null && <span className="project-pill">Проект: {projects.find((project) => project.id === task.projectId)?.name ?? `#${task.projectId}`}</span>}
+                </div>
+                <span className={`status-badge status-badge--${task.status.toLowerCase()}`}>{statusLabels[task.status]}</span>
+                <span className={`priority-label priority-label--${task.priority.toLowerCase()}`}><i aria-hidden="true" />{priorityLabels[task.priority]}</span>
+                <span className={businessDate && task.dueDate && task.dueDate < businessDate && task.status !== 'DONE' ? 'task-date task-overdue' : 'task-date'} title={businessDate && task.dueDate && task.dueDate < businessDate && task.status !== 'DONE' ? 'Просрочена' : undefined}>{task.dueDate ? task.dueDate.split('-').reverse().join('.') : 'Без срока'}</span>
+                <ActionMenu label={`Действия задачи «${task.title}»`} trigger="⋯">
+                  <button type="button" onClick={() => handleEdit(task)}>Изменить</button>
+                  <button type="button" onClick={() => void handleDelete(task.id)}>Удалить</button>
+                </ActionMenu>
               </article>
             ))
             return label ? (
@@ -779,7 +735,29 @@ function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
             ) : rows
           })}
         </div>
+        <div className="task-list-controls">
+          <p className="task-result-count">Показано {visibleTasks.length} задач</p>
+          <label><span className="visually-hidden">Группировка</span>
+            <select value={groupBy} onChange={(event) => setGroupBy(event.target.value)}>
+              <option value="none">Группировка: Нет</option>
+              <option value="status">Группировка: Статус</option>
+              <option value="dueDate">Группировка: Срок</option>
+            </select>
+          </label>
+          <label><span className="visually-hidden">Количество задач</span>
+            <select value={limit} onChange={(event) => {
+              const value = event.target.value
+              setLimit(value)
+              localStorage.setItem(limitKey, value)
+            }}>
+              <option value="10">Показывать: 10</option><option value="20">Показывать: 20</option>
+              <option value="50">Показывать: 50</option><option value="all">Показывать: Все</option>
+            </select>
+          </label>
+        </div>
+
       </section>
+      </>}
     </main>
   )
 }

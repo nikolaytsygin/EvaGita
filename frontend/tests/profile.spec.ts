@@ -10,7 +10,7 @@ const currentUser = {
 test.beforeEach(async ({ page }) => {
   await installDashboardMocks(page)
   await page.goto('/profile')
-  await expect(page.getByRole('heading', { name: 'Мой профиль' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Профиль и настройки' })).toBeVisible()
 })
 
 test('saves unchanged profile data without logging out', async ({ page }) => {

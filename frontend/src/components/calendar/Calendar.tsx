@@ -44,7 +44,8 @@ export default function Calendar({ businessDate }: { businessDate: string }) {
     setMonth(nextMonth)
   }
 
-  const monthTitle = monthFormatter.format(new Date(Date.UTC(year, monthNumber - 1, 1)))
+  const formattedMonth = monthFormatter.format(new Date(Date.UTC(year, monthNumber - 1, 1))).replace(/\s*г\.$/, '')
+  const monthTitle = formattedMonth[0].toUpperCase() + formattedMonth.slice(1)
 
   return (
     <section className="dashboard-panel calendar-panel" aria-labelledby="calendar-title">
@@ -64,7 +65,7 @@ export default function Calendar({ businessDate }: { businessDate: string }) {
           return <button type="button" role="gridcell" key={date} aria-label={`${date}, задач: ${dayTasks.length}`} onClick={() => {
             const filters = new URLSearchParams({ dueDateFrom: date, dueDateTo: date })
             navigate(`/tasks?${filters}`)
-          }} className={`${dayTasks.length ? 'has-tasks' : ''} ${isToday ? 'today' : ''}`}><span>{index - offset + 1}</span>{dayTasks.length > 0 && <small>{dayTasks.length}</small>}</button>
+          }} className={`${dayTasks.length ? 'has-tasks' : ''} ${isToday ? 'today' : ''}`}><span>{index - offset + 1}</span>{dayTasks.length > 0 && <small className="calendar-task-dots" aria-hidden="true">{dayTasks.slice(0, 3).map((task) => <i key={task.id} className={task.status === 'DONE' ? 'is-done' : undefined} />)}</small>}</button>
         })}
       </div>
     </section>

@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import axios from 'axios'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { changePassword, requestEmailChange, requestEmailVerification, updateCurrentUser } from '../api/auth'
 import { useAuth } from '../hooks/useAuth'
 import { emailDeliveryAvailable } from '../emailDelivery'
+import { AppearanceSettings } from './AppearancePage'
 import './profile.css'
 
 function getApiError(error: unknown, fallback: string): string {
@@ -155,7 +156,7 @@ export default function ProfilePage() {
         <header className="profile-heading">
           <div>
             <p className="profile-eyebrow">Настройки аккаунта</p>
-            <h2>Мой профиль</h2>
+            <h2>Профиль и настройки</h2>
             <p>Управляй личными данными и безопасностью своего аккаунта.</p>
           </div>
           <div className="profile-avatar" aria-hidden="true">
@@ -167,7 +168,7 @@ export default function ProfilePage() {
           <div className="profile-card-heading">
             <div>
               <span className="profile-section-label">Аккаунт</span>
-              <h3 id="profile-details-title">Личные данные</h3>
+              <h3 id="profile-details-title">Профиль</h3>
               <p>Имя пользователя и адрес электронной почты.</p>
             </div>
           </div>
@@ -240,7 +241,7 @@ export default function ProfilePage() {
           <div className="profile-card-heading">
             <div>
               <span className="profile-section-label">Безопасность</span>
-              <h3 id="profile-security-title">Изменение пароля</h3>
+              <h3 id="profile-security-title">Безопасность</h3>
               <p>Для подтверждения изменений укажи текущий пароль.</p>
             </div>
           </div>
@@ -299,10 +300,7 @@ export default function ProfilePage() {
             </div>
           </form>
         </section>
-        <section className="profile-card profile-appearance" aria-labelledby="profile-appearance-title">
-          <div><span className="profile-section-label">Персонализация</span><h3 id="profile-appearance-title">Внешний вид</h3><p>Выбери комфортную тему оформления для своего рабочего пространства.</p></div>
-          <Link className="button-link" to="/settings/appearance">Настроить оформление</Link>
-        </section>
+        <section className="profile-card profile-appearance" aria-label="Оформление"><AppearanceSettings compact /></section>
       </div>
     </main>
   )

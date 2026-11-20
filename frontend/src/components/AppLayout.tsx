@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import UiIcon from './UiIcon'
+import ActionMenu from './ActionMenu'
 import Calendar from './calendar/Calendar'
 import DailyNotes from './daily-notes/DailyNotes'
 import { getDashboard } from '../api/dashboard'
@@ -15,6 +17,7 @@ export default function AppLayout() {
   const { logout, user } = useAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const [searchOpen, setSearchOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const [businessDate, setBusinessDate] = useState('')
   const [calendarError, setCalendarError] = useState(false)
@@ -56,10 +59,6 @@ export default function AppLayout() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <NavLink to="/dashboard" className="brand-link">
-          <img className="brand-icon" src="/branding/portrait/app-icon-192.png" alt="" />
-          <span>EvaGita</span>
-        </NavLink>
         <nav className="workspace-nav" aria-label="Основная навигация">
           {navItems.map(([path, label, icon]) => (
             <NavLink key={path} to={path}>
@@ -70,20 +69,23 @@ export default function AppLayout() {
           ))}
         </nav>
         <div className="header-actions">
-          <form className="header-search" role="search" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          <div className="global-search">
+          <button className="search-toggle" type="button" aria-label="Открыть поиск задач" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}><Icon name="search" /></button>
+          {searchOpen &&           <form className="header-search" role="search" onSubmit={(event: FormEvent<HTMLFormElement>) => {
             event.preventDefault()
             const query = String(new FormData(event.currentTarget).get('search') ?? '').trim()
             navigate(query ? `/tasks?search=${encodeURIComponent(query)}` : '/tasks')
           }}>
             <input name="search" type="search" aria-label="Поиск задач по всему приложению" placeholder="Поиск задач" />
             <button type="submit" aria-label="Найти задачи"><Icon name="search" /></button>
-          </form>
-          <button type="button" onClick={() => navigate(`${pathname === '/dashboard' ? pathname : '/tasks'}?create=1`)}>+ Задача</button>
-          <button type="button" onClick={() => { void handleLogout() }}>Выйти</button>
-          <NavLink to="/settings">Настройки</NavLink>
-          <NavLink to="/profile" aria-label="Профиль" title={user?.username} className="user-avatar">
-            <Icon name="profile" />
-          </NavLink>
+          </form>}
+          </div>
+          <NavLink to="/dashboard" className="brand-link">EvaGita</NavLink>
+          <ActionMenu label="Меню аккаунта" className="account-menu" trigger={<span className="avatar-initial">{user?.username?.slice(0, 1).toUpperCase() || 'A'}</span>}>
+            <NavLink to="/profile"><Icon name="profile" />Профиль</NavLink>
+            <NavLink to="/settings/appearance"><UiIcon name="settings" />Настройки</NavLink>
+            <button type="button" onClick={() => { void handleLogout() }}><UiIcon name="logout" />Выйти</button>
+          </ActionMenu>
         </div>
       </header>
       <div className={showWorkspaceTools ? 'app-workspace' : 'app-content'}>

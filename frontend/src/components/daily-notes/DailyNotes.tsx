@@ -67,12 +67,12 @@ export default function DailyNotes() {
   }
 
   return <section className="dashboard-panel daily-notes-panel" aria-labelledby="daily-notes-title">
-    <h2 id="daily-notes-title">Ежедневные заметки</h2>
+    <h2 className="visually-hidden" id="daily-notes-title">Ежедневные заметки</h2>
     <div className="daily-notes-fields">
       <label htmlFor="today-note">Я сегодня<textarea id="today-note" disabled={busy} maxLength={LIMIT} value={notes.todayNote} onChange={e => setNotes({ ...notes, todayNote: e.target.value })} /><small>{notes.todayNote.length}/{LIMIT}</small></label>
       <label htmlFor="tomorrow-note">Я завтра<textarea id="tomorrow-note" disabled={busy} maxLength={LIMIT} value={notes.tomorrowNote} onChange={e => setNotes({ ...notes, tomorrowNote: e.target.value })} /><small>{notes.tomorrowNote.length}/{LIMIT}</small></label>
     </div>
-    <div className="daily-notes-actions"><button type="button" disabled={busy || !dirty} onClick={() => void save()}>{busy ? 'Сохраняем…' : 'Сохранить'}</button><span role="status">{busy ? 'Сохранение…' : dirty ? 'Есть несохранённые изменения' : 'Сохранено'}</span>{conflict && <button type="button" disabled={busy} onClick={() => void reloadCurrent()}>Загрузить актуальную версию</button>}</div>
+    <div className="daily-notes-actions"><button type="button" disabled={busy || !dirty} onClick={() => void save()}>{busy ? 'Сохраняем…' : 'Сохранить'}</button><span className={!busy && !dirty ? 'is-saved' : undefined} role="status">{busy ? 'Сохранение…' : dirty ? 'Есть несохранённые изменения' : 'Сохранено'}</span>{conflict && <button type="button" disabled={busy} onClick={() => void reloadCurrent()}>Загрузить актуальную версию</button>}</div>
     {error && <p className="form-error" role="alert">{error}</p>}
   </section>
 }

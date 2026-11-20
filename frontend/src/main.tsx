@@ -6,6 +6,7 @@ import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import './index.css'
 import './approved-ui.css'
+import './mockup-layout.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

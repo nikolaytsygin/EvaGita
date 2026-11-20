@@ -10,14 +10,12 @@ const themes: { id: Theme; name: string; description: string }[] = [
   { id: 'new-day', name: 'Новый день', description: 'Энергия и новые возможности. Светлая, почти белая тема с чистыми и мягкими оттенками.' },
 ]
 
-export default function AppearancePage() {
+export function AppearanceSettings({ compact = false }: { compact?: boolean }) {
   const { theme, savedTheme, previewTheme, saveTheme } = useTheme()
 
   return (
-    <main className="workspace-page appearance-page">
-      <nav aria-label="Разделы настроек"><NavLink to="/settings/appearance">Внешний вид</NavLink></nav>
-      <section>
-        <h1>Внешний вид</h1>
+    <section className={compact ? 'appearance-settings appearance-settings--compact' : 'appearance-settings'}>
+        {compact ? <><h3>Оформление</h3><p>Выбери тему оформления интерфейса.</p></> : <h1>Внешний вид</h1>}
         <fieldset className="appearance-grid">
           <legend>Тема оформления</legend>
           {themes.map(({ id, name, description }) => (
@@ -32,9 +30,12 @@ export default function AppearancePage() {
         <div className="appearance-actions">
           <button type="button" disabled={theme === savedTheme} onClick={saveTheme}>Сохранить</button>
           <button type="button" disabled={theme === savedTheme} onClick={() => previewTheme(savedTheme)}>Отмена</button>
-          <span role="status">{theme === savedTheme ? 'Тема сохранена' : 'Предварительный просмотр'}</span>
+          <span role={compact ? undefined : 'status'} aria-live="polite">{theme === savedTheme ? 'Тема сохранена' : 'Предварительный просмотр'}</span>
         </div>
-      </section>
-    </main>
+    </section>
   )
+}
+
+export default function AppearancePage() {
+  return <main className="workspace-page appearance-page"><nav aria-label="Разделы настроек"><NavLink to="/settings/appearance">Внешний вид</NavLink></nav><AppearanceSettings /></main>
 }
