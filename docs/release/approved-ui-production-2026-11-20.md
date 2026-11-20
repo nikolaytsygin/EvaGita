@@ -70,3 +70,30 @@ Baseline/evidence: `/tmp/eg-approved-ui-yjeshxz7/`. До коммита сохр
 Ready-capture завершён: **8 дополнительных PASS**,18 загруженных page/viewport screenshots,0pageErrors. Первый дополнительный capture остановился на слишком точном accessible-name selector поля заметки: label включает счётчик символов. Исправлен только диагностический selector; приложение и образ не менялись. Итоговые `ready-desktop-projects.png`, `ready-tablet-tags.png`, `ready-mobile-tasks.png` визуально просмотрены после загрузки данных. Для синтетического аккаунта отсутствие тегов — реальноеempty state, не ошибка или mock.
 
 Финальная побайтовая проверка baseline внеfrontend:0changed,0missing (до создания данного нового отчёта). Все исходные backend/deployment/docs пользовательские файлы сохранены. Source commit содержит только frontend snapshot; этот отдельный отчёт фиксируется вторым documentation commit. Git push не выполняется. Рабочее дерево намеренно остаётся dirty с прежними пользовательскими изменениями; чистое дерево не является результатом этойзадачи.
+
+
+## 2026-11-20 — повторная публикация структуры по утверждённым макетам
+
+**PUBLISHED / VERIFIED.** После замечания пользователя о несоответствии прежнего варианта макетам подготовлена новая структура, затем получено отдельное разрешение «публикуй».
+
+- Source commit: `56d3ea1df156f6f6f6f1b871286d6c5ff176ca9f`; 27 файлов, +894/−238. Изменения: колонки списка задач и компактные фильтры, меню действий, встроенный редактор карточки, компактные Projects/Tags/Notifications, три блока профиля и общий workspace. Правила Calendar exact-date navigation, Daily Notes и HTTP409 сохранены. Отдельный local UI-preview и Vite mode env включены в source commit; их private env/key не включены.
+- Production frontend image: `evagita-frontend:mockup-fidelity-56d3ea1df156`, ID `sha256:0dc96711da8761a2a4d7717086bde8d3d62c0fb341f0cd683f765218b9734ae4`. Старый `sha256:e4fd5d5793f678ebaf41aff6b436d8244e0341043cf615414a60bc28cd24a22d` сохранён для отката.
+- JS `/assets/index-gir2jF5z.js`, SHA256 `5fdb84d53507e2430e15598f6b0f9b6cb43a5e57f729b257d8f609d89fde4d48`; CSS `/assets/index-CV7HStlb.css`, SHA256 `379cc63a45e26af2b6b36dc6a00d74c1d3f1edec2f4d7ee134cd15da7303d57a`. Loopback-проверка сверила оба файла, публичный index содержит новый JS. Dist archive SHA256 `6e36b71299f38ae8a393fdf5783417ebd073777c87e7c9cccc7923f801df954c`.
+- Локальный evidence: `/var/tmp/eg-ui-publish-a7jk2ew5`. Серверный: `/home/oolonnad/evagita-releases/first-20261120/ui-mockup-56d3ea1/`. Сохранены исходный Compose, resource inventory, rollout/build logs, execution window, release metadata и result.json.
+- Перед переключением: `BACKUP_PASS /home/oolonnad/evagita-releases/first-20261120/backups/20261120T193016734955Z`. Проверены dump/list/checksums, новый restore в этой публикации не выполнялся.
+- Build поверх текущего проверенного frontend image: только статические файлы, без pull, package install и изменения Nginx. Изменено только `services.frontend.image`, выполнен `compose up -d --no-deps --pull never frontend` с явным project name. Остальные containers (ID/image/status/restarts/OOM), networks, volumes и прежние tag→ID mappings остались неизменными. Backend/PG/RabbitMQ/DNS/TLS/public Nginx не изменялись.
+- Откат подготовлен: восстановить сохранённый `compose.before.json` в release Compose и штатной командой с теми же project/env-file пересоздать только frontend. Автоматический откат не потребовался. Старые образы и данные не удалялись.
+
+### Фактические проверки текущего состояния
+
+- `npm run lint`: PASS.
+- `VITE_EMAIL_DELIVERY_ENABLED=false npm run build`: PASS.
+- `playwright test tests/mockup-fidelity.spec.ts tests/dashboard.spec.ts --workers=1 --output=test-results/publish-fidelity`: **154 passed, 0 failed, 0 skipped**, 2.4min. Это завершившийся targeted run, не полный Playwright suite.
+- Реальный публичный browser smoke: **12 PASS**, pageErrors0; обычный вход существующим синтетическим аккаунтом без mock/token injection, www→apex, Secure/HttpOnly cookie, reload, Tasks/Projects/Tags/Notifications/Profile на1440×900/1024×900/390×844, редактор задачи, Calendar→date-filter, keyboard account menu, logout204/cookie deletion/me401, отключённая SMTP UI.
+- Первый диагностический public smoke дошёл до всех screenshots и редактора, затем остановился по timeout из-за неправильного selector: gridcell сам является button, вложенного button нет. Исправлен только внешний smoke script; повторный полный smoke завершился exit0/12PASS. Application code после source commit не менялся.
+- 16 public screenshots: `/var/tmp/eg-ui-publish-a7jk2ew5/public-*.png`; Tasks/detail/Profile desktop и Tasks mobile визуально просмотрены. Использованы реальные данные синтетического аккаунта, новые записи/изменения данных в этом smoke не создавались.
+- Публичные HTTP проверки: login200, anonymous me401, Actuator404. TLS проверялся штатно, ignoreHTTPSerrors не использовался.
+- `git diff --check`: PASS. Побайтовая сверка695 исходных tracked/untracked файлов перед записью этого receipt:0changed,0missing; index после source commit пуст. Посторонние пользовательские изменения сохранены. Push не выполнялся.
+- Backend Maven не запускался: backend-код в этой задаче не изменялся. Полный Playwright suite повторно в этой публикации не запускался. Не заявляется pixel-perfect автоматическое сравнение с растровым макетом; фактические production screenshots сохранены для приёмки.
+
+SMTPprovider и внешнее key escrow по прежнему отложены по решению пользователя, email delivery остаётся отключённой. Автоматизация backup новой release DB не закрывалась в этой UX-публикации.
