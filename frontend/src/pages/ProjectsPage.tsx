@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   createProject,
   deleteProject,
@@ -13,6 +14,10 @@ const emptyForm = {
 }
 
 function ProjectsPage() {
+  const createDialog = useRef<HTMLDialogElement>(null)
+  const closeCreate = () => {
+    if (!saving && ((!name && !description) || window.confirm('Закрыть форму и потерять изменения?'))) createDialog.current?.close()
+  }
   const [projects, setProjects] = useState<Project[]>([])
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -29,21 +34,25 @@ function ProjectsPage() {
       const data = await getProjects()
       setProjects(data)
     } catch {
-      setError('Failed to load projects')
+      setError('Не удалось загрузить проекты.')
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    void loadProjects()
+    const load = async () => {
+      await loadProjects()
+    }
+
+    void load()
   }, [])
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     if (!name.trim()) {
-      setError('Project name is required')
+      setError('Укажи название проекта.')
       return
     }
 
@@ -59,8 +68,9 @@ function ProjectsPage() {
       setProjects((current) => [...current, project])
       setName(emptyForm.name)
       setDescription(emptyForm.description)
+      createDialog.current?.close()
     } catch {
-      setError('Failed to create project')
+      setError('Не удалось создать проект.')
     } finally {
       setSaving(false)
     }
@@ -81,7 +91,7 @@ function ProjectsPage() {
 
   const handleUpdate = async (id: number) => {
     if (!editingName.trim()) {
-      setError('Project name is required')
+      setError('Укажи название проекта.')
       return
     }
 
@@ -100,14 +110,14 @@ function ProjectsPage() {
 
       cancelEditing()
     } catch {
-      setError('Failed to update project')
+      setError('Не удалось сохранить проект.')
     } finally {
       setSaving(false)
     }
   }
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this project?')) {
+    if (!window.confirm('Удалить этот проект?')) {
       return
     }
 
@@ -116,69 +126,71 @@ function ProjectsPage() {
       await deleteProject(id)
       setProjects((current) => current.filter((project) => project.id !== id))
     } catch {
-      setError('Failed to delete project')
+      setError('Не удалось удалить проект.')
     }
   }
 
   return (
-    <main className="tasks-page">
-      <section className="page-header">
+    <main className="tasks-page workspace-page">
+      <section className="page-hero">
         <div>
-          <h1>Projects</h1>
-          <p>Organize your tasks by project.</p>
+          <h1>Проекты</h1>
+          <p>Самостоятельные рабочие пространства для ваших задач.</p>
         </div>
+        <button type="button" className="primary-action" onClick={() => createDialog.current?.showModal()}>+ Новый проект</button>
       </section>
 
       {error && <div className="error-message">{error}</div>}
 
-      <section className="task-form-section">
-        <h2>Create project</h2>
+      <dialog ref={createDialog} className="task-editor" aria-labelledby="create-project-title" onCancel={(event) => { event.preventDefault(); closeCreate() }}>
+        <h2 id="create-project-title">Новый проект</h2>
 
         <form className="task-form" onSubmit={handleCreate}>
           <label>
-            Name
+            Название
             <input
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Project name"
+              placeholder="Название проекта"
             />
           </label>
 
           <label>
-            Description
+            Описание
             <textarea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Project description"
+              placeholder="Описание проекта"
               rows={3}
             />
           </label>
 
           <button type="submit" disabled={saving}>
-            {saving ? 'Creating...' : 'Create project'}
+            {saving ? 'Создаём…' : 'Создать проект'}
           </button>
+          <button type="button" disabled={saving} onClick={closeCreate}>Отмена</button>
         </form>
-      </section>
+      </dialog>
 
-      <section className="tasks-list">
+      <section className="tasks-list workspace-list">
         <div className="section-heading">
-          <h2>Your projects</h2>
+          <h2>Ваши проекты</h2>
           <span>{projects.length}</span>
         </div>
 
         {loading ? (
-          <p className="empty-state">Loading projects...</p>
+          <p className="empty-state">Загрузка проектов…</p>
         ) : projects.length === 0 ? (
-          <p className="empty-state">No projects found</p>
+          <p className="empty-state">Проектов пока нет.</p>
         ) : (
-          <div className="project-list">
+          <div className="project-list entity-grid">
             {projects.map((project) => (
-              <article className="task-card" key={project.id}>
+              <article className="task-card entity-card" key={project.id}>
                 {editingId === project.id ? (
                   <div className="task-edit-form">
                     <label>
-                      Name
+                      Название
                       <input
                         type="text"
                         value={editingName}
@@ -189,7 +201,7 @@ function ProjectsPage() {
                     </label>
 
                     <label>
-                      Description
+                      Описание
                       <textarea
                         value={editingDescription}
                         onChange={(event) =>
@@ -200,12 +212,13 @@ function ProjectsPage() {
                     </label>
 
                     <div className="task-actions">
+                      <Link className="button-link" to={`/projects/${project.id}`}>Открыть</Link>
                       <button
                         type="button"
                         onClick={() => void handleUpdate(project.id)}
                         disabled={saving}
                       >
-                        Save
+                        Сохранить
                       </button>
 
                       <button
@@ -214,7 +227,7 @@ function ProjectsPage() {
                         onClick={cancelEditing}
                         disabled={saving}
                       >
-                        Cancel
+                        Отмена
                       </button>
                     </div>
                   </div>
@@ -222,8 +235,8 @@ function ProjectsPage() {
                   <>
                     <div className="task-card-header">
                       <div>
-                        <h3>{project.name}</h3>
-                        <span>Project #{project.id}</span>
+                        <h3><Link to={`/projects/${project.id}`}>{project.name}</Link></h3>
+
                       </div>
                     </div>
 
@@ -232,11 +245,12 @@ function ProjectsPage() {
                     )}
 
                     <div className="task-actions">
+                      <Link className="button-link" to={`/projects/${project.id}`}>Открыть</Link>
                       <button
                         type="button"
                         onClick={() => startEditing(project)}
                       >
-                        Edit
+                        Изменить
                       </button>
 
                       <button
@@ -244,7 +258,7 @@ function ProjectsPage() {
                         className="danger-button"
                         onClick={() => void handleDelete(project.id)}
                       >
-                        Delete
+                        Удалить
                       </button>
                     </div>
                   </>

@@ -1,1 +1,36 @@
-.dashboard-page{min-height:100vh;background:var(--color-bg)}.dashboard-shell{width:min(1320px,calc(100% - 48px));margin:auto;padding:44px 0}.dashboard-hero{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:28px}.eyebrow{margin:0 0 8px;color:var(--color-primary);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.dashboard-hero h1{margin:0;font-size:clamp(32px,4vw,52px);letter-spacing:-.045em}.hero-subtitle,.today-date,.stat-label,.stat-hint{color:var(--color-text-muted)}.hero-subtitle{margin:10px 0 0;font-size:17px}.today-date{font-size:14px;white-space:nowrap}.dashboard-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.dashboard-stat,.dashboard-panel{padding:22px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:0 8px 24px rgb(10 30 60 / 5%)}.dashboard-stat{min-height:140px}.stat-label{display:block;font-size:14px}.dashboard-stat strong{display:block;margin:18px 0 6px;font-size:40px;letter-spacing:-.05em}.stat-hint{display:block;font-size:12px}.dashboard-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.8fr);gap:22px;margin-top:22px}.panel-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.panel-heading h2{margin:0;font-size:21px}.primary-action{background:var(--color-primary);color:#fff;font-weight:700}.task-preview-list{border-top:1px solid var(--color-border)}.task-preview{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:14px;align-items:center;padding:18px 0;border-bottom:1px solid var(--color-border)}.task-dot{width:9px;height:9px;border-radius:50%;background:#e3ab4d}.task-dot--high{background:#e86d6d}.task-dot--done{background:#38b887}.dashboard-side{display:grid;gap:22px}.progress-ring{display:grid;width:150px;height:150px;margin:18px auto;place-items:center;border-radius:50%;background:conic-gradient(var(--color-primary) 68%,var(--color-surface-raised) 0)}.progress-ring strong{font-size:30px}.progress-meta,.quick-row{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--color-border)}@media(max-width:1000px){.dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:1fr}}@media(max-width:680px){.dashboard-shell{width:calc(100% - 28px);padding-top:30px}.dashboard-hero{align-items:flex-start;flex-direction:column}.dashboard-stats,.dashboard-side{grid-template-columns:1fr}.dashboard-panel{padding:20px}}
+.calendar-panel{overflow:hidden}.calendar-weekdays,.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.calendar-weekdays{margin-bottom:4px;color:var(--color-text-muted);font-size:12px;text-align:center}.calendar-grid button,.calendar-grid span{min-width:0;min-height:40px;padding:6px;border-radius:var(--radius-sm)}.calendar-grid button{position:relative;display:flex;align-items:flex-start;justify-content:center;border:1px solid transparent;background:var(--color-surface-raised);color:var(--color-text);white-space:nowrap}.calendar-grid button:hover,.calendar-grid button:focus-visible{border-color:var(--color-primary);outline:none}.calendar-grid button.today{border-color:var(--color-accent);background:var(--color-primary);color:var(--color-on-primary)}.calendar-grid button small{position:absolute;right:4px;bottom:3px;font-size:10px}@media(max-width:767px){.calendar-grid button,.calendar-grid span{min-height:34px;padding:4px;font-size:13px}.calendar-weekdays{font-size:11px}}
+.daily-notes-fields{display:grid;gap:14px}.daily-notes-fields textarea{min-height:90px;resize:vertical}.daily-notes-fields small{display:block;text-align:right;color:var(--color-text-muted);font-size:11px}.daily-notes-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.daily-notes-actions span{color:var(--color-text-muted);font-size:12px}.daily-notes-panel button:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.dashboard-panel {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-glass);
+  backdrop-filter: blur(8px);
+  overflow-wrap: anywhere;
+}
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-heading h2 { margin: 0; font-size: 1.1rem; }
+.primary-action { background: var(--color-primary); color: var(--color-on-primary); }
+.task-workspace.workspace-page { width: 100%; max-width: none; padding: 0; }
+.task-workspace .page-hero, .task-list-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.task-workspace .page-hero { justify-content: space-between; margin-bottom: 12px; }
+.task-workspace .page-hero h1, .task-list-controls h2 { margin: 0; }
+.task-workspace .task-filters { padding: 12px; margin-bottom: 12px; }
+.task-list-controls { margin-bottom: 8px; }
+.task-list-controls h2 { margin-right: auto; }
+.tasks-list .task-list-controls { display: flex; }
+.task-list-controls .list-count { display: inline-flex; min-width: 26px; min-height: 26px; justify-content: center; align-items: center; font-size: .8rem; }
+.task-row.task-card--priority-high { border-top: 0; border-inline-start: 3px solid var(--color-danger); }
+.task-row.task-card--priority-medium { border-top: 0; border-inline-start: 3px solid var(--color-warning); }
+.task-row.task-card--priority-low { border-top: 0; border-inline-start: 3px solid var(--color-info); }
+.task-list-scroll { height: clamp(240px, 50dvh, 640px); overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.task-list-scroll > p, .task-list-scroll summary { padding: 8px 12px; }
+.task-list-scroll summary { cursor: pointer; }
+.task-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.task-row h3 { flex: 1 1 180px; }
+.task-row h3, .task-row p { margin: 0; min-width: 0; }
+.task-row .task-description { flex-basis: 100%; }
+.task-row.task-card--done h3 { text-decoration: line-through; }
+.task-editor { width: min(640px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 16px; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.task-editor::backdrop { background: rgb(0 0 0 / 55%); }

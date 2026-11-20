@@ -28,3 +28,7 @@ export const markNotificationAsRead = async (
   )
   return response.data
 }
+
+export const markAllNotificationsAsRead = async (): Promise<void> => {
+  await apiClient.patch('/notifications/read')
+}

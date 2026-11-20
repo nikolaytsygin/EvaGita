@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
+import { isAxiosError } from 'axios'
+import { useAuth } from '../hooks/useAuth'
 import { getProjects } from '../api/projects'
 import { getTags } from '../api/tags'
 import {
@@ -10,7 +13,9 @@ import type { FormEvent } from 'react'
 import {
   createTask,
   deleteTask,
+  getTaskById,
   getTasks,
+  searchTasks,
   updateTask,
 } from '../api/tasks'
 import type {
@@ -22,6 +27,9 @@ import type {
 import type { Project } from '../types/project'
 import type { Tag } from '../types/tag'
 
+const statusLabels: Record<TaskStatus, string> = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Выполнено' }
+const priorityLabels: Record<TaskPriority, string> = { LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий' }
+
 const emptyForm: TaskRequest = {
   title: '',
   description: '',
@@ -31,27 +39,69 @@ const emptyForm: TaskRequest = {
   projectId: null,
 }
 
-export default function TasksPage() {
+export default function TasksPage({ dashboard = false }: { dashboard?: boolean }) {
+  const { key } = useLocation()
+  return <TaskWorkspace key={key} dashboard={dashboard} />
+}
+
+function TaskWorkspace({ dashboard }: { dashboard: boolean }) {
+  const { businessDate } = useOutletContext<{ businessDate: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { user } = useAuth()
+  const limitKey = `evagita.task-limit.${user?.id}`
+  const [limit, setLimit] = useState(() => {
+    const stored = localStorage.getItem(limitKey)
+    return stored === '10' || stored === '20' || stored === '50' || stored === 'all' ? stored : '20'
+  })
+  const [groupBy, setGroupBy] = useState('none')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const dialogTitle = useId()
+  const [editorOpen, setEditorOpen] = useState(() => searchParams.get('create') === '1')
+  const [editorDirty, setEditorDirty] = useState(false)
   const [tasks, setTasks] = useState<Task[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>([])
   const [form, setForm] = useState<TaskRequest>(emptyForm)
   const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingTaskVersion, setEditingTaskVersion] = useState<number | null>(null)
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '')
   const [status, setStatus] = useState<TaskStatus | ''>('')
   const [priority, setPriority] = useState<TaskPriority | ''>('')
   const [projectId, setProjectId] = useState('')
   const [tagId, setTagId] = useState('')
+  const [dueDateFrom, setDueDateFrom] = useState(() => searchParams.get('dueDateFrom') ?? '')
+  const [dueDateTo, setDueDateTo] = useState(() => searchParams.get('dueDateTo') ?? '')
+  const invalidDueDateRange = Boolean(dueDateFrom && dueDateTo && dueDateFrom > dueDateTo)
 
   const [loading, setLoading] = useState(true)
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [tagsLoading, setTagsLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [reloadingConflict, setReloadingConflict] = useState(false)
+  const [conflictTaskId, setConflictTaskId] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const searchRef = useRef(search)
+  const requestSequence = useRef(0)
 
-  const loadTasks = async () => {
+  useEffect(() => {
+    const element = dialog.current
+    if (editorOpen && element && !element.open) element.showModal()
+    if (!editorOpen && element?.open) element.close()
+  }, [editorOpen])
+
+  useEffect(() => {
+    searchRef.current = search
+  }, [search])
+
+  const loadTasks = useCallback(async () => {
+    const request = ++requestSequence.current
+    if (invalidDueDateRange) {
+      setTasks([])
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError('')
 
@@ -61,25 +111,30 @@ export default function TasksPage() {
         ...(priority ? { priority } : {}),
         ...(projectId ? { projectId: Number(projectId) } : {}),
         ...(tagId ? { tagId: Number(tagId) } : {}),
+        ...(dueDateFrom ? { dueDateFrom } : {}),
+        ...(dueDateTo ? { dueDateTo } : {}),
       }
 
-      let data = await getTasks(filters)
+      const searchText = searchRef.current.trim()
+      let data = Object.keys(filters).length === 0 && searchText
+        ? await searchTasks(searchText)
+        : await getTasks(filters)
 
-      if (search.trim()) {
-        const searchText = search.trim().toLowerCase()
-
+      if (searchText) {
         data = data.filter((task) =>
-          task.title.toLowerCase().includes(searchText)
+          task.title.toLowerCase().includes(searchText.toLowerCase())
         )
       }
 
-      setTasks(data)
+      if (request === requestSequence.current) {
+        setTasks(data.sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id - first.id))
+      }
     } catch {
-      setError('Failed to load tasks.')
+      if (request === requestSequence.current) setError('Не удалось загрузить задачи.')
     } finally {
-      setLoading(false)
+      if (request === requestSequence.current) setLoading(false)
     }
-  }
+  }, [status, priority, projectId, tagId, dueDateFrom, dueDateTo, invalidDueDateRange])
 
   useEffect(() => {
     const loadProjects = async () => {
@@ -88,7 +143,7 @@ export default function TasksPage() {
         const data = await getProjects()
         setProjects(data)
       } catch {
-        setError('Failed to load projects.')
+        setError('Не удалось загрузить проекты.')
       } finally {
         setProjectsLoading(false)
       }
@@ -100,7 +155,7 @@ export default function TasksPage() {
         const data = await getTags()
         setTags(data)
       } catch {
-        setError('Failed to load tags.')
+        setError('Не удалось загрузить теги.')
       } finally {
         setTagsLoading(false)
       }
@@ -111,8 +166,12 @@ export default function TasksPage() {
   }, [])
 
   useEffect(() => {
-    void loadTasks()
-  }, [status, priority, projectId, tagId])
+    const load = async () => {
+      await loadTasks()
+    }
+
+    void load()
+    }, [loadTasks])
 
   const handleSearch = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -123,12 +182,13 @@ export default function TasksPage() {
     event.preventDefault()
 
     if (!form.title.trim()) {
-      setError('Task title is required.')
+      setError('Укажи название задачи.')
       return
     }
 
     setSaving(true)
     setError('')
+    setConflictTaskId(null)
 
     try {
       const request: TaskRequest = {
@@ -137,6 +197,9 @@ export default function TasksPage() {
         description: form.description.trim(),
         dueDate: form.dueDate || null,
         projectId: form.projectId || null,
+        taskVersion: editingId === null
+          ? undefined
+          : editingTaskVersion ?? undefined,
       }
 
       let taskId = editingId
@@ -173,9 +236,18 @@ export default function TasksPage() {
       setForm(emptyForm)
       setSelectedTagIds([])
       setEditingId(null)
+      setEditorOpen(false)
+      setEditorDirty(false)
       await loadTasks()
-    } catch {
-      setError('Failed to save task.')
+    } catch (error: unknown) {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        setConflictTaskId(editingId)
+        setError(
+          'Задача изменена в другом окне. Твой текст сохранён в форме. Загрузи актуальную версию перед повторным сохранением.',
+        )
+      } else {
+        setError('Не удалось сохранить задачу.')
+      }
     } finally {
       setSaving(false)
     }
@@ -183,6 +255,9 @@ export default function TasksPage() {
 
   const handleEdit = (task: Task) => {
     setEditingId(task.id)
+    setEditingTaskVersion(task.taskVersion)
+    setConflictTaskId(null)
+    setError('')
 
     setForm({
       title: task.title,
@@ -195,14 +270,24 @@ export default function TasksPage() {
 
     setSelectedTagIds(task.tags.map((tag) => tag.id))
 
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth',
-    })
+    setEditorDirty(false)
+    setEditorOpen(true)
   }
 
+  const editId = searchParams.get('edit')
+  useEffect(() => {
+    if (!editId || !/^[1-9][0-9]*$/.test(editId)) return
+    let active = true
+    void getTaskById(Number(editId)).then((task) => {
+      if (active) handleEdit(task)
+    }).catch(() => {
+      if (active) setError('Задача недоступна.')
+    })
+    return () => { active = false }
+  }, [editId])
+
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this task?')) {
+    if (!window.confirm('Удалить эту задачу?')) {
       return
     }
 
@@ -211,12 +296,14 @@ export default function TasksPage() {
 
       if (editingId === id) {
         setEditingId(null)
+        setEditingTaskVersion(null)
+        setConflictTaskId(null)
         setForm(emptyForm)
       }
 
       await loadTasks()
     } catch {
-      setError('Failed to delete task.')
+      setError('Не удалось удалить задачу.')
     }
   }
 
@@ -224,32 +311,105 @@ export default function TasksPage() {
     setForm(emptyForm)
     setSelectedTagIds([])
     setEditingId(null)
+    setEditingTaskVersion(null)
+    setConflictTaskId(null)
     setError('')
   }
 
+  const handleReloadAfterConflict = async () => {
+    if (conflictTaskId === null || editingId !== conflictTaskId) {
+      return
+    }
+
+    const replaceForm = window.confirm(
+      'Загрузить актуальную версию с сервера? Несохранённые изменения в форме будут заменены.',
+    )
+
+    if (!replaceForm) {
+      return
+    }
+
+    setReloadingConflict(true)
+
+    try {
+      const currentTask = await getTaskById(conflictTaskId)
+
+      setForm({
+        title: currentTask.title,
+        description: currentTask.description ?? '',
+        status: currentTask.status,
+        priority: currentTask.priority,
+        dueDate: currentTask.dueDate,
+        projectId: currentTask.projectId,
+      })
+      setSelectedTagIds(currentTask.tags.map((tag) => tag.id))
+      setEditingTaskVersion(currentTask.taskVersion)
+      setConflictTaskId(null)
+      setError('Актуальная версия загружена. Проверь её и сохрани изменения.')
+    } catch {
+      setError('Не удалось загрузить актуальную версию задачи.')
+    } finally {
+      setReloadingConflict(false)
+    }
+  }
+
+  const closeEditor = () => {
+    if (saving || (editorDirty && !window.confirm('Закрыть форму и потерять несохранённые изменения?'))) return
+    handleReset()
+    setEditorDirty(false)
+    setEditorOpen(false)
+  }
+
+  const visibleTasks = limit === 'all' ? tasks : tasks.slice(0, Number(limit))
+  const groups = new Map<string, Task[]>()
+  for (const task of visibleTasks) {
+    const label = groupBy === 'status' ? statusLabels[task.status]
+      : groupBy === 'dueDate' ? task.dueDate ?? 'Без срока' : ''
+    const group = groups.get(label)
+    if (group) group.push(task)
+    else groups.set(label, [task])
+  }
+
   const clearFilters = () => {
+    if (searchParams.has('dueDateFrom') || searchParams.has('dueDateTo') || searchParams.has('search')) {
+      const params = new URLSearchParams(searchParams)
+      params.delete('dueDateFrom')
+      params.delete('dueDateTo')
+      params.delete('search')
+      setSearchParams(params, { replace: true })
+      return
+    }
+    searchRef.current = ''
     setSearch('')
+    if (!status && !priority && !projectId && !tagId && !dueDateFrom && !dueDateTo) void loadTasks()
     setStatus('')
     setPriority('')
     setProjectId('')
     setTagId('')
+    setDueDateFrom('')
+    setDueDateTo('')
   }
 
   return (
-    <main className="tasks-page">
-      <header>
-        <h1>Tasks</h1>
-        <p>Manage your EvaGita tasks.</p>
+    <main className="tasks-page workspace-page task-workspace">
+      <header className="page-hero">
+        <h1>{dashboard ? 'Обзор' : 'Задачи'}</h1>
+        <button type="button" className="primary-action" onClick={() => {
+          handleReset()
+          setEditorDirty(false)
+          setEditorOpen(true)
+        }}>+ Новая задача</button>
       </header>
 
-      <section className="task-form-section">
-        <h2>
-          {editingId === null ? 'Create task' : 'Edit task'}
+      <dialog ref={dialog} className="task-form-section workspace-card task-editor" aria-labelledby={dialogTitle}
+        onCancel={(event) => { event.preventDefault(); closeEditor() }}>
+        <h2 id={dialogTitle}>
+          {editingId === null ? 'Создать задачу' : 'Редактирование задачи'}
         </h2>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} onChange={() => setEditorDirty(true)}>
           <label>
-            Title
+            Название
             <input
               type="text"
               value={form.title}
@@ -264,7 +424,7 @@ export default function TasksPage() {
           </label>
 
           <label>
-            Description
+            Описание
             <textarea
               value={form.description}
               onChange={(event) =>
@@ -278,7 +438,7 @@ export default function TasksPage() {
           </label>
 
           <label>
-            Status
+            Статус
             <select
               value={form.status}
               onChange={(event) =>
@@ -288,14 +448,14 @@ export default function TasksPage() {
                 })
               }
             >
-              <option value="TODO">TODO</option>
-              <option value="IN_PROGRESS">IN PROGRESS</option>
-              <option value="DONE">DONE</option>
+              <option value="TODO">К выполнению</option>
+              <option value="IN_PROGRESS">В работе</option>
+              <option value="DONE">Выполнено</option>
             </select>
           </label>
 
           <label>
-            Priority
+            Приоритет
             <select
               value={form.priority}
               onChange={(event) =>
@@ -305,14 +465,14 @@ export default function TasksPage() {
                 })
               }
             >
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
+              <option value="LOW">Низкий</option>
+              <option value="MEDIUM">Средний</option>
+              <option value="HIGH">Высокий</option>
             </select>
           </label>
 
           <label>
-            Due date
+            Срок выполнения
             <input
               type="date"
               value={form.dueDate ?? ''}
@@ -326,7 +486,7 @@ export default function TasksPage() {
           </label>
 
           <label>
-            Project
+            Проект
             <select
               value={form.projectId ?? ''}
               onChange={(event) =>
@@ -341,8 +501,8 @@ export default function TasksPage() {
             >
               <option value="">
                 {projectsLoading
-                  ? 'Loading projects...'
-                  : 'No project'}
+                  ? 'Загрузка проектов…'
+                  : 'Без проекта'}
               </option>
 
               {projects.map((project) => (
@@ -354,12 +514,12 @@ export default function TasksPage() {
           </label>
 
           <fieldset>
-            <legend>Tags</legend>
+            <legend>Теги</legend>
 
             {tagsLoading ? (
-              <p>Loading tags...</p>
+              <p>Загрузка тегов…</p>
             ) : tags.length === 0 ? (
-              <p>No tags available.</p>
+              <p>Тегов пока нет.</p>
             ) : (
               <div className="tag-checkboxes">
                 {tags.map((tag) => (
@@ -387,42 +547,52 @@ export default function TasksPage() {
           <div>
             <button type="submit" disabled={saving}>
               {saving
-                ? 'Saving...'
+                ? 'Сохраняем…'
                 : editingId === null
-                  ? 'Create task'
-                  : 'Update task'}
+                  ? 'Создать задачу'
+                  : 'Сохранить изменения задачи'}
             </button>
 
-            {editingId !== null && (
-              <button
-                type="button"
-                onClick={handleReset}
-              >
-                Cancel
-              </button>
-            )}
+            <button type="button" onClick={closeEditor} disabled={saving}>Отмена</button>
           </div>
         </form>
-      </section>
+        {editorOpen && error && (
+        <div className="form-error" role="alert">
+          <p>{error}</p>
 
-      <section className="task-filters">
-        <h2>Search and filters</h2>
+          {conflictTaskId !== null && (
+            <button
+              type="button"
+              onClick={() => void handleReloadAfterConflict()}
+              disabled={reloadingConflict}
+            >
+              {reloadingConflict
+                ? 'Загрузка актуальной версии…'
+                : 'Загрузить актуальную версию'}
+            </button>
+          )}
+        </div>
+      )}
+      </dialog>
+
+      <section className="task-filters workspace-card">
+        <h2>Поиск и фильтры</h2>
 
         <form onSubmit={handleSearch}>
           <label>
-            Search title
+            Название задачи
             <input
               type="search"
               value={search}
               onChange={(event) =>
                 setSearch(event.target.value)
               }
-              placeholder="Search by title..."
+              placeholder="Введите название задачи"
             />
           </label>
 
           <label>
-            Status
+            Статус
             <select
               value={status}
               onChange={(event) =>
@@ -431,15 +601,15 @@ export default function TasksPage() {
                 )
               }
             >
-              <option value="">All statuses</option>
-              <option value="TODO">TODO</option>
-              <option value="IN_PROGRESS">IN PROGRESS</option>
-              <option value="DONE">DONE</option>
+              <option value="">Все статусы</option>
+              <option value="TODO">К выполнению</option>
+              <option value="IN_PROGRESS">В работе</option>
+              <option value="DONE">Выполнено</option>
             </select>
           </label>
 
           <label>
-            Priority
+            Приоритет
             <select
               value={priority}
               onChange={(event) =>
@@ -448,15 +618,15 @@ export default function TasksPage() {
                 )
               }
             >
-              <option value="">All priorities</option>
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
+              <option value="">Все приоритеты</option>
+              <option value="LOW">Низкий</option>
+              <option value="MEDIUM">Средний</option>
+              <option value="HIGH">Высокий</option>
             </select>
           </label>
 
           <label>
-            Project
+            Проект
             <select
               value={projectId}
               onChange={(event) =>
@@ -466,8 +636,8 @@ export default function TasksPage() {
             >
               <option value="">
                 {projectsLoading
-                  ? 'Loading projects...'
-                  : 'All projects'}
+                  ? 'Загрузка проектов…'
+                  : 'Все проекты'}
               </option>
 
               {projects.map((project) => (
@@ -479,7 +649,7 @@ export default function TasksPage() {
           </label>
 
           <label>
-            Tag
+            Тег
             <select
               value={tagId}
               onChange={(event) =>
@@ -488,7 +658,7 @@ export default function TasksPage() {
               disabled={tagsLoading}
             >
               <option value="">
-                {tagsLoading ? 'Loading tags...' : 'All tags'}
+                {tagsLoading ? 'Загрузка тегов…' : 'Все теги'}
               </option>
 
               {tags.map((tag) => (
@@ -499,57 +669,78 @@ export default function TasksPage() {
             </select>
           </label>
 
+          <label>
+            Срок с
+            <input type="date" value={dueDateFrom} onChange={(event) => setDueDateFrom(event.target.value)} />
+          </label>
+          <label>
+            Срок по
+            <input type="date" value={dueDateTo} onChange={(event) => setDueDateTo(event.target.value)} />
+          </label>
           <div>
-            <button type="submit">Search</button>
+            <button type="submit" disabled={invalidDueDateRange}>Найти</button>
 
             <button
               type="button"
               onClick={clearFilters}
             >
-              Clear filters
+              Сбросить фильтры
             </button>
           </div>
         </form>
       </section>
 
-      {error && (
-        <p className="form-error">
-          {error}
-        </p>
-      )}
+      {invalidDueDateRange && <p role="alert">Начало диапазона срока должно быть раньше окончания или совпадать с ним.</p>}
+      {!editorOpen && error && <p role="alert" className="form-error">{error}</p>}
 
-      <section className="tasks-list">
-        <h2>Your tasks</h2>
+      <section className="tasks-list workspace-list">
+        <div className="task-list-controls">
+          <h2>Ваши задачи <span className="list-count">{visibleTasks.length} / {tasks.length}</span></h2>
+          <label>Группировка
+            <select value={groupBy} onChange={(event) => setGroupBy(event.target.value)}>
+              <option value="none">Без группировки</option>
+              <option value="status">По статусу</option>
+              <option value="dueDate">По сроку</option>
+            </select>
+          </label>
+          <label>Количество задач
+            <select value={limit} onChange={(event) => {
+              const value = event.target.value
+              setLimit(value)
+              localStorage.setItem(limitKey, value)
+            }}>
+              <option value="10">10</option><option value="20">20</option>
+              <option value="50">50</option><option value="all">Все</option>
+            </select>
+          </label>
+        </div>
 
-        {loading ? (
-          <p>Loading tasks...</p>
-        ) : tasks.length === 0 ? (
-          <p>No tasks found.</p>
-        ) : (
-          <div>
-            {tasks.map((task) => (
-              <article key={task.id}>
-                <h3>{task.title}</h3>
+        <div className="task-list-scroll" role="region" aria-label="Список задач" tabIndex={0} aria-busy={loading}>
+          {loading ? <p role="status">Загрузка задач…</p> : tasks.length === 0 && !error && !invalidDueDateRange ? <p>Задач пока нет.</p> : null}
+          {!loading && Array.from(groups, ([label, group]) => {
+            const rows = group.map((task) => (
+              <article className={`task-row task-card--${task.status.toLowerCase()} task-card--priority-${task.priority.toLowerCase()}`} key={task.id}>
+                <h3><Link to={`/tasks/${task.id}`}>{task.title}</Link></h3>
 
                 {task.description && (
-                  <p>{task.description}</p>
+                  <p className="task-description">{task.description}</p>
                 )}
 
                 <p>
-                  Status: <strong>{task.status}</strong>
+                  Статус: <strong>{statusLabels[task.status]}</strong>
                 </p>
 
                 <p>
-                  Priority: <strong>{task.priority}</strong>
+                  Приоритет: <strong>{priorityLabels[task.priority]}</strong>
                 </p>
 
                 {task.dueDate && (
-                  <p>Due: {task.dueDate}</p>
+                  <p className={businessDate && task.dueDate < businessDate && task.status !== 'DONE' ? 'task-overdue' : undefined}>Срок: {task.dueDate.split('-').reverse().join('.')}{businessDate && task.dueDate < businessDate && task.status !== 'DONE' && ' · Просрочена'}</p>
                 )}
 
                 {task.projectId !== null && (
                   <p>
-                    Project:{' '}
+                    Проект:{' '}
                     {projects.find(
                       (project) => project.id === task.projectId
                     )?.name ?? `#${task.projectId}`}
@@ -558,7 +749,7 @@ export default function TasksPage() {
 
                 {task.tags?.length > 0 && (
                   <p>
-                    Tags:{' '}
+                    Теги:{' '}
                     {task.tags
                       .map((tag) => tag.name)
                       .join(', ')}
@@ -569,19 +760,25 @@ export default function TasksPage() {
                   type="button"
                   onClick={() => handleEdit(task)}
                 >
-                  Edit
+                  Изменить
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleDelete(task.id)}
                 >
-                  Delete
+                  Удалить
                 </button>
               </article>
-            ))}
-          </div>
-        )}
+            ))
+            return label ? (
+              <details key={label} open>
+                <summary>{label} ({group.length})</summary>
+                {rows}
+              </details>
+            ) : rows
+          })}
+        </div>
       </section>
     </main>
   )

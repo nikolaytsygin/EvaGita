@@ -6,6 +6,7 @@ export type NotificationType =
 
 export interface Notification {
   id: number
+  taskId?: number | null
   type: NotificationType
   message: string
   read: boolean

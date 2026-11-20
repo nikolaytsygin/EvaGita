@@ -2,6 +2,8 @@ export interface User {
   id: number
   username: string
   email: string
+  emailVerified?: boolean
+  pendingEmail?: string | null
 }
 
 export interface LoginRequest {
@@ -16,19 +18,30 @@ export interface RegisterRequest {
   password: string
 }
 
-export interface LoginResponse extends User {
-  token: string
+export type LoginResponse = User
+
+
+export interface UserProfileRequest {
+  username: string
+  email: string
 }
+
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
+}
+
 
 export interface AuthContextValue {
   user: User | null
-  token: string | null
   isAuthenticated: boolean
+  isLoading: boolean
+  updateUser: (user: User) => void
   login: (email: string, password: string, captchaToken?: string) => Promise<void>
   register: (
     username: string,
     email: string,
     password: string
   ) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
 }

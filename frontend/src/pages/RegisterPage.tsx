@@ -20,7 +20,7 @@ export default function RegisterPage() {
 
     try {
       await register(username, email, password)
-      navigate('/login')
+      navigate('/login', { state: { accountNotice: 'Аккаунт создан. Почта пока не подтверждена. После входа запроси письмо в профиле, чтобы подготовить восстановление доступа.' } })
     } catch {
       setError('Registration failed. Check your data and try again.')
     } finally {
@@ -32,17 +32,7 @@ export default function RegisterPage() {
     <main className="auth-page">
       <div className="auth-card">
         <div className="auth-brand">
-          <div className="auth-portrait-wrap">
-            <img
-              className="auth-brand-icon"
-              src="/branding/portrait/app-icon-192.png"
-              alt=""
-              aria-hidden="true"
-            />
-          </div>
-          <h1 className="auth-wordmark" aria-label="EvaGita">
-            <span className="auth-wordmark-eva">Eva</span><span className="auth-wordmark-gita">Gita</span>
-          </h1>
+          <h1 className="auth-wordmark">EvaGita</h1>
           <p className="auth-tagline">ПЛАНЫ <span>·</span> ПРОЕКТЫ <span>·</span> ВДОХНОВЕНИЕ</p>
         </div>
         <h2>Создай своё пространство</h2>

@@ -1,55 +1,24 @@
-import {
-  createContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react'
-import { login as loginRequest, register as registerRequest } from '../api/auth'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { getCurrentUser, login as loginRequest, logout as logoutRequest, register as registerRequest } from '../api/auth'
 import type { AuthContextValue, User } from '../types/auth'
-
-export const AuthContext = createContext<AuthContextValue | undefined>(
-  undefined
-)
+import { clearCsrfToken } from '../api/client'
+import { AuthContext } from './AuthContextValue'
 
 interface AuthProviderProps {
   children: ReactNode
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [user, setUser] = useState<User | null>(() => {
-    const storedUser = localStorage.getItem('evagita_user')
-
-    if (!storedUser) {
-      return null
-    }
-
-    try {
-      return JSON.parse(storedUser) as User
-    } catch {
-      localStorage.removeItem('evagita_user')
-      return null
-    }
-  })
-
-  const [token, setToken] = useState<string | null>(() =>
-    localStorage.getItem('evagita_token')
-  )
+  const [user, setUser] = useState<User | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const bootstrapPromise = useRef<Promise<void> | null>(null)
 
   useEffect(() => {
-    if (user) {
-      localStorage.setItem('evagita_user', JSON.stringify(user))
-    } else {
-      localStorage.removeItem('evagita_user')
-    }
-  }, [user])
-
-  useEffect(() => {
-    if (token) {
-      localStorage.setItem('evagita_token', token)
-    } else {
-      localStorage.removeItem('evagita_token')
-    }
-  }, [token])
+    bootstrapPromise.current = getCurrentUser()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setIsLoading(false))
+  }, [])
 
   const login = async (
     email: string,
@@ -62,13 +31,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       captchaToken,
     })
 
-    setUser({
-      id: response.id,
-      username: response.username,
-      email: response.email,
-    })
-
-    setToken(response.token)
+    setUser(response)
   }
 
   const register = async (
@@ -83,15 +46,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
     })
   }
 
-  const logout = () => {
-    setUser(null)
-    setToken(null)
+  const logout = async () => {
+    try {
+      if (bootstrapPromise.current) await bootstrapPromise.current
+      await logoutRequest()
+    } finally {
+      clearCsrfToken()
+      setUser(null)
+    }
   }
 
   const value: AuthContextValue = {
     user,
-    token,
-    isAuthenticated: Boolean(token && user),
+    isAuthenticated: Boolean(user),
+    updateUser: setUser,
+    isLoading,
     login,
     register,
     logout,

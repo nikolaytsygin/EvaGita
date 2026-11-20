@@ -34,3 +34,9 @@ export const updateProject = async (
 export const deleteProject = async (id: number): Promise<void> => {
   await apiClient.delete(`/projects/${id}`)
 }
+
+
+export const getProjectById = async (id: number): Promise<Project> => {
+  const response = await apiClient.get<Project>(`/projects/${id}`)
+  return response.data
+}

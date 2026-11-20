@@ -2,19 +2,32 @@ import axios from 'axios'
 
 const client = axios.create({
   baseURL: '/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  withCredentials: true,
+  withXSRFToken: true,
+  xsrfCookieName: 'XSRF-TOKEN',
+  xsrfHeaderName: 'X-XSRF-TOKEN',
+  headers: { 'Content-Type': 'application/json' },
 })
 
-client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('evagita_token')
+let csrfToken: string | null = null
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`
+export const refreshCsrfToken = async (): Promise<string> => {
+  const response = await client.get<{ token: string }>('/auth/csrf')
+  csrfToken = response.data.token
+  return csrfToken
+}
+
+client.interceptors.request.use(async (config) => {
+  const method = config.method?.toUpperCase()
+  if (method && !['GET', 'HEAD', 'OPTIONS'].includes(method) && !csrfToken && config.url !== '/auth/csrf') {
+    await refreshCsrfToken()
   }
-
+  if (csrfToken && method && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    config.headers['X-XSRF-TOKEN'] = csrfToken
+  }
   return config
 })
+
+export const clearCsrfToken = () => { csrfToken = null }
 
 export default client

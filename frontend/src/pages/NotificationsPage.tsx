@@ -1,19 +1,27 @@
-import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
 import {
   getNotifications,
   getUnreadNotificationsCount,
   markNotificationAsRead,
+  markAllNotificationsAsRead,
 } from '../api/notifications'
 import type { Notification } from '../types/notification'
 
 type NotificationFilter = 'ALL' | 'UNREAD'
 
 const notificationTypeLabels: Record<string, string> = {
-  TASK_CREATED: 'Task created',
-  TASK_UPDATED: 'Task updated',
-  TASK_COMPLETED: 'Task completed',
-  TASK_OVERDUE: 'Task overdue',
+  TASK_CREATED: 'Задача создана',
+  TASK_UPDATED: 'Задача обновлена',
+  TASK_COMPLETED: 'Задача завершена',
+  TASK_OVERDUE: 'Задача просрочена',
 }
+
+const notificationDateFormatter = new Intl.DateTimeFormat('ru-RU', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Europe/Moscow',
+})
 
 export default function NotificationsPage() {
 
@@ -23,7 +31,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     try {
       setLoading(true)
       setError('')
@@ -36,15 +44,19 @@ export default function NotificationsPage() {
       setNotifications(data)
       setUnreadCount(count)
     } catch {
-      setError('Failed to load notifications.')
+      setError('Не удалось загрузить уведомления.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    void loadNotifications()
-  }, [])
+    const load = async () => {
+      await loadNotifications()
+    }
+
+    void load()
+  }, [loadNotifications])
 
   const handleMarkAsRead = async (id: number) => {
     try {
@@ -58,7 +70,19 @@ export default function NotificationsPage() {
 
       setUnreadCount((current) => Math.max(0, current - 1))
     } catch {
-      setError('Failed to mark notification as read.')
+      setError('Не удалось отметить уведомление как прочитанное.')
+    }
+  }
+
+  const markAllAsRead = async () => {
+    setLoading(true)
+    try {
+      await markAllNotificationsAsRead()
+      await loadNotifications()
+    } catch {
+      setError('Не удалось отметить все уведомления как прочитанные.')
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -68,45 +92,50 @@ export default function NotificationsPage() {
       : notifications
 
   return (
-    <main className="notifications-page">
+    <main className="notifications-page workspace-page">
 
 
-      <section className="notifications-content">
+      <section className="notifications-content workspace-page-inner">
         <header className="notifications-header">
           <div>
-            <h1>Notifications</h1>
-            <p>Stay up to date with your tasks.</p>
+            <h1>Уведомления</h1>
+            <p>Следите за изменениями в задачах.</p>
           </div>
 
           <strong className="unread-count">
-            Unread: {unreadCount}
+            Непрочитанных: {unreadCount}
           </strong>
+          <button type="button" disabled={loading || unreadCount === 0} onClick={() => void markAllAsRead()}>
+            Отметить все как прочитанные
+          </button>
         </header>
 
-        {error && <p className="form-error">{error}</p>}
+        {error && <div className="form-error"><p>{error}</p><button type="button" onClick={() => void loadNotifications()}>Повторить</button></div>}
 
         <section className="notification-filters">
           <button
             type="button"
             className={filter === 'ALL' ? 'active' : ''}
             onClick={() => setFilter('ALL')}
+            aria-pressed={filter === 'ALL'}
           >
-            All
+            Все
           </button>
 
           <button
             type="button"
             className={filter === 'UNREAD' ? 'active' : ''}
             onClick={() => setFilter('UNREAD')}
+            aria-pressed={filter === 'UNREAD'}
           >
-            Unread
+            Непрочитанные
           </button>
         </section>
 
         {loading ? (
-          <p>Loading notifications...</p>
+          <p>Загружаем уведомления…</p>
         ) : visibleNotifications.length === 0 ? (
-          <p>No notifications found.</p>
+          <p>{filter === 'UNREAD' ? 'Непрочитанных уведомлений нет.' : 'Уведомлений пока нет.'}</p>
         ) : (
           <section className="notifications-list">
             {visibleNotifications.map((notification) => (
@@ -123,9 +152,12 @@ export default function NotificationsPage() {
                         notification.type}
                     </span>
 
-                    {!notification.read && (
+                    {typeof notification.taskId === "number" && Number.isSafeInteger(notification.taskId) && notification.taskId > 0 && (
+                    <Link to={`/tasks/${notification.taskId}`}>Открыть задачу</Link>
+                  )}
+                  {!notification.read && (
                       <span className="notification-status">
-                        Unread
+                        Непрочитано
                       </span>
                     )}
                   </div>
@@ -133,9 +165,7 @@ export default function NotificationsPage() {
                   <p>{notification.message}</p>
 
                   <time dateTime={notification.createdAt}>
-                    {new Date(
-                      notification.createdAt,
-                    ).toLocaleString()}
+                    {notificationDateFormatter.format(new Date(notification.createdAt))}
                   </time>
                 </div>
 
@@ -145,8 +175,8 @@ export default function NotificationsPage() {
                     onClick={() =>
                       void handleMarkAsRead(notification.id)
                     }
-                  >
-                    Mark as read
+                    >
+                    Отметить прочитанным
                   </button>
                 )}
               </article>

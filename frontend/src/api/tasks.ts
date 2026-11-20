@@ -34,10 +34,13 @@ export const getTaskById = async (
   return response.data
 }
 
+export const taskCalendarChanged = 'evagita:task-calendar-changed'
+
 export const createTask = async (
   request: TaskRequest
 ): Promise<Task> => {
   const response = await client.post<Task>('/tasks', request)
+  window.dispatchEvent(new Event(taskCalendarChanged))
 
   return response.data
 }
@@ -46,10 +49,15 @@ export const updateTask = async (
   id: number,
   request: TaskRequest
 ): Promise<Task> => {
+  if (request.taskVersion === undefined) {
+    throw new Error('Task version is required when updating a task')
+  }
+
   const response = await client.put<Task>(
     `/tasks/${id}`,
     request
   )
+  window.dispatchEvent(new Event(taskCalendarChanged))
 
   return response.data
 }
@@ -58,6 +66,7 @@ export const deleteTask = async (
   id: number
 ): Promise<void> => {
   await client.delete(`/tasks/${id}`)
+  window.dispatchEvent(new Event(taskCalendarChanged))
 }
 
 export const getTaskStatusStatistics =

@@ -5,6 +5,8 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH'
 export interface Tag {
   id: number
   name: string
+  color?: string | null
+  description?: string | null
 }
 
 export interface Task {
@@ -18,6 +20,7 @@ export interface Task {
   tags: Tag[]
   createdAt: string
   updatedAt: string
+  taskVersion: number
 }
 
 export interface TaskRequest {
@@ -27,6 +30,7 @@ export interface TaskRequest {
   priority: TaskPriority
   dueDate: string | null
   projectId: number | null
+  taskVersion?: number
 }
 
 export interface TaskFilters {

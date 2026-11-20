@@ -3,10 +3,14 @@ import type { Tag } from '../types/tag'
 
 export interface CreateTagRequest {
   name: string
+  color?: string | null
+  description?: string | null
 }
 
 export interface UpdateTagRequest {
   name: string
+  color?: string | null
+  description?: string | null
 }
 
 export const getTags = async (): Promise<Tag[]> => {
