@@ -82,3 +82,8 @@ Evidence: /var/tmp/eg-step2-*.log, /var/tmp/eg-step2-ui-results.json, frontend/t
 - `frontend/tests/mockup-fidelity.spec.ts`
 
 Документация: данный отчёт, CURRENT-STATE, UX-UI-DECISIONS и BACKEND-ARCHITECTURE. Файлы пункта1 остаются сохранёнными и незакоммиченными.
+
+
+## 2026-12-01 — публикация после отдельного разрешения
+
+Предыдущее LOCAL/NOT PUBLISHED состояние сохранено как история. Пункты1–2 теперь опубликованы source723f7aa: V10/migrate-repeat-validate, backendhealthy/frontend и14real public checks PASS. [Production receipt и ограничения](task-links-production-2026-12-01.md).

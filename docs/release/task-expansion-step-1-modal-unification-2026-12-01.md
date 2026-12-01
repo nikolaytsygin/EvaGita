@@ -35,3 +35,8 @@
 Evidence: /var/tmp/eg-unified-modal-results.json, /var/tmp/eg-unified-*.log, /var/tmp/eg-unified-modal-build.log, /var/tmp/eg-unified-modal-final-lint.log. Screenshots: frontend/test-results/unified-*/. Служебные файлы ошибочного root run перемещены из нового test-results/ в /var/tmp/eg-unified-modal-wrong-cwd-results; пользовательские файлы не удалялись.
 
 Следующий шаг после отдельного согласия: пункт2. До него размер и функциональная модель формы не расширяются, участники и SMTP не внедряются.
+
+
+## 2026-12-01 — публикация после отдельного разрешения
+
+Предыдущее LOCAL/NOT PUBLISHED состояние сохранено как история. Пункты1–2 теперь опубликованы source723f7aa: V10/migrate-repeat-validate, backendhealthy/frontend и14real public checks PASS. [Production receipt и ограничения](task-links-production-2026-12-01.md).
