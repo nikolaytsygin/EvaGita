@@ -113,7 +113,7 @@ test('inline task editor preserves a 409 draft and replaces it only after confir
   await page.goto('/tasks/1')
   await page.getByRole('button', { name: /Изменить задачу/ }).click()
   const editor = page.getByRole('dialog', { name: 'Редактирование задачи' })
-  await expect(editor.locator('.date-input-value')).toHaveText('20.11.2026')
+  await expect(editor.getByLabel('Срок выполнения', { exact: true })).toHaveValue('2026-11-20')
   await editor.getByLabel('Срок выполнения', { exact: true }).fill('2026-11-21')
   await editor.getByLabel('Название', { exact: true }).fill('Мой несохранённый текст')
   await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
@@ -181,4 +181,31 @@ test('task list fits its scroll container and notes use the available sidebar he
   }
   await expect(page.getByLabel('Я сегодня')).toBeVisible()
   await expect(page.getByLabel('Я завтра')).toBeVisible()
+})
+
+test('new task modal stays centered and shows the chosen date with compact tags', async ({ page }, testInfo) => {
+  await page.goto('/dashboard')
+  await page.getByRole('button', { name: '+ Новая задача', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Создать задачу', exact: true })
+  await expect(dialog).toBeVisible()
+  const date = dialog.getByLabel('Срок выполнения', { exact: true })
+  await date.fill('2026-12-15')
+  await expect(date).toHaveValue('2026-12-15')
+  await date.focus()
+  expect(await date.evaluate(el => getComputedStyle(el).color)).not.toBe('rgba(0, 0, 0, 0)')
+  await dialog.locator('.tag-selector summary').click()
+  const tags = dialog.locator('.tag-checkbox')
+  await expect(tags).toHaveCount(3)
+  const first = (await tags.nth(0).boundingBox())!
+  const second = (await tags.nth(1).boundingBox())!
+  expect(second.y - first.y).toBeLessThanOrEqual(36)
+  await tags.nth(0).click()
+  await expect(tags.nth(0).getByRole('checkbox')).toBeChecked()
+  const box = (await dialog.boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(2)
+  expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2)
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+  await page.screenshot({ path: testInfo.outputPath('new-task-dialog.png'), fullPage: true })
 })
