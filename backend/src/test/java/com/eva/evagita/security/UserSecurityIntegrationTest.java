@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @Transactional
-class UserSecurityIntegrationTest extends PostgresIntegrationTest {
+class UserSecurityIntegrationTest extends com.eva.evagita.EmailRegistrationIntegrationFixture {
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -78,11 +78,11 @@ class UserSecurityIntegrationTest extends PostgresIntegrationTest {
 
         userA = userRepository.save(new User(
                 "user-a", "user-a@example.com",
-                passwordHashService.encodeIfNeeded("password-a")
+                passwordHashService.encode("password-a")
         ));
         userB = userRepository.save(new User(
                 "user-b", "user-b@example.com",
-                passwordHashService.encodeIfNeeded("password-b")
+                passwordHashService.encode("password-b")
         ));
         userAToken = jwtService.generateToken(userA);
     }
@@ -152,5 +152,6 @@ class UserSecurityIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.password").doesNotExist())
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
+        assertThat(emailFixtureJdbc.queryForObject("SELECT count(*) FROM email_outbox", Integer.class)).isEqualTo(1);
     }
 }

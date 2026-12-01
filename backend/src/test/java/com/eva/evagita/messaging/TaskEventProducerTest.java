@@ -8,8 +8,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.amqp.core.MessagePostProcessor;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,9 +41,11 @@ class TaskEventProducerTest {
         taskEventProducer.send(event);
 
         verify(rabbitTemplate).convertAndSend(
-                RabbitMQConfig.TASK_EXCHANGE,
-                RabbitMQConfig.TASK_ROUTING_KEY,
-                event
+                eq(RabbitMQConfig.TASK_EXCHANGE),
+                eq(RabbitMQConfig.TASK_ROUTING_KEY),
+                eq(event),
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
         );
     }
 }

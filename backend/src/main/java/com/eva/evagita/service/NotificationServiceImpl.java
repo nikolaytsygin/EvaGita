@@ -6,8 +6,10 @@ import com.eva.evagita.model.NotificationType;
 import com.eva.evagita.model.User;
 import com.eva.evagita.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class NotificationServiceImpl implements NotificationService {
@@ -18,6 +20,12 @@ public class NotificationServiceImpl implements NotificationService {
             NotificationRepository notificationRepository
     ) {
         this.notificationRepository = notificationRepository;
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public void markAllRead(User user) {
+        notificationRepository.markAllRead(user, java.time.LocalDateTime.now());
     }
 
     @Override
@@ -51,6 +59,41 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setRead(false);
 
         return notificationRepository.save(notification);
+    }
+
+    @Override
+    @Transactional
+    public Notification createNotification(
+            User user,
+            NotificationType type,
+            String message,
+            UUID eventId,
+            String overdueCycleKey
+    ) {
+        return createNotification(user, type, message, eventId, overdueCycleKey, null);
+    }
+
+    @Override
+    @Transactional
+    public Notification createNotification(User user, NotificationType type, String message,
+                                           UUID eventId, String overdueCycleKey, Long taskId) {
+        if (eventId == null) {
+            throw new IllegalArgumentException("Notification eventId is required");
+        }
+
+        notificationRepository.insertIfAbsent(
+                user.getId(),
+                type.name(),
+                message,
+                eventId,
+                overdueCycleKey,
+                taskId
+        );
+
+        return notificationRepository.findByEventId(eventId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Notification was not persisted for event " + eventId
+                ));
     }
 
     @Override

@@ -1,3 +1,4 @@
+import LinkifiedText from '../components/LinkifiedText'
 import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -157,7 +158,7 @@ export default function NotificationsPage() {
                   )}
                   </div>
 
-                  <p>{notification.message}</p>
+                  <p><LinkifiedText text={notification.message} /></p>
 
                 </div>
 

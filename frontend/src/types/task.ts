@@ -12,6 +12,8 @@ export interface Tag {
 export interface Task {
   id: number
   title: string
+  videoConferenceUrl?: string | null
+  fileUrl?: string | null
   description: string | null
   status: TaskStatus
   priority: TaskPriority
@@ -25,6 +27,8 @@ export interface Task {
 
 export interface TaskRequest {
   title: string
+  videoConferenceUrl?: string | null
+  fileUrl?: string | null
   description: string
   status: TaskStatus
   priority: TaskPriority

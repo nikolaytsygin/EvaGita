@@ -21,6 +21,13 @@ public class Task {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(length = 2048)
+    private String videoConferenceUrl;
+
+    @Column(length = 2048)
+    private String fileUrl;
+
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TaskStatus status;
@@ -52,6 +59,13 @@ public class Task {
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "overdue_cycle_version", nullable = false)
+    private long overdueCycleVersion;
+
+    @Version
+    @Column(name = "task_version", nullable = false)
+    private long taskVersion;
 
     public Task() {
     }
@@ -155,4 +169,22 @@ public class Task {
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
+
+    public long getOverdueCycleVersion() {
+        return overdueCycleVersion;
+    }
+
+    public void advanceOverdueCycle() {
+        overdueCycleVersion++;
+    }
+
+    public long getTaskVersion() {
+        return taskVersion;
+    }
+
+    public String getVideoConferenceUrl() { return videoConferenceUrl; }
+    public void setVideoConferenceUrl(String value) { this.videoConferenceUrl = value; }
+
+    public String getFileUrl() { return fileUrl; }
+    public void setFileUrl(String value) { this.fileUrl = value; }
 }

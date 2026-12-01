@@ -13,6 +13,11 @@ public class TaskResponse {
     private Long id;
     private String title;
     private String description;
+
+    private String videoConferenceUrl;
+
+    private String fileUrl;
+
     private TaskStatus status;
     private TaskPriority priority;
     private LocalDate dueDate;
@@ -20,6 +25,7 @@ public class TaskResponse {
     private Set<Tag> tags;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private long taskVersion;
 
     public TaskResponse() {
     }
@@ -103,4 +109,18 @@ public class TaskResponse {
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    public long getTaskVersion() {
+        return taskVersion;
+    }
+
+    public void setTaskVersion(long taskVersion) {
+        this.taskVersion = taskVersion;
+    }
+
+    public String getVideoConferenceUrl() { return videoConferenceUrl; }
+    public void setVideoConferenceUrl(String value) { this.videoConferenceUrl = value; }
+
+    public String getFileUrl() { return fileUrl; }
+    public void setFileUrl(String value) { this.fileUrl = value; }
 }

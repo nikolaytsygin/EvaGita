@@ -2,7 +2,6 @@ package com.eva.evagita.service;
 
 import com.eva.evagita.event.TaskEvent;
 import com.eva.evagita.messaging.TaskEventProducer;
-import com.eva.evagita.model.NotificationType;
 import com.eva.evagita.model.Task;
 import com.eva.evagita.model.TaskStatus;
 import com.eva.evagita.repository.TaskRepository;
@@ -38,11 +37,11 @@ public class OverdueTaskNotificationService {
 
         overdueTasks.forEach(task ->
                 taskEventProducer.send(
-                        new TaskEvent(
-                                NotificationType.TASK_OVERDUE,
+                        TaskEvent.overdue(
                                 task.getUser().getId(),
                                 task.getId(),
-                                task.getTitle()
+                                task.getTitle(),
+                                OverdueCycleKey.forTask(task)
                         )
                 )
         );

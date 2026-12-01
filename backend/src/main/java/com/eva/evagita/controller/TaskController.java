@@ -161,7 +161,18 @@ public class TaskController {
 
         Task task = toEntity(request, currentUser);
 
-        return toResponse(taskService.updateTask(id, task, currentUser));
+        if (request.getTaskVersion() == null) {
+            throw new IllegalArgumentException(
+                    "Task version is required when updating a task"
+            );
+        }
+
+        return toResponse(taskService.updateTask(
+                id,
+                task,
+                currentUser,
+                request.getTaskVersion()
+        ));
     }
 
     @PostMapping("/{taskId}/tags/{tagId}")
@@ -225,6 +236,8 @@ public class TaskController {
         Task task = new Task();
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
+        task.setVideoConferenceUrl(request.getVideoConferenceUrl());
+        task.setFileUrl(request.getFileUrl());
         task.setStatus(request.getStatus());
         task.setPriority(request.getPriority());
         task.setDueDate(request.getDueDate());
@@ -246,6 +259,8 @@ public class TaskController {
         response.setId(task.getId());
         response.setTitle(task.getTitle());
         response.setDescription(task.getDescription());
+        response.setVideoConferenceUrl(task.getVideoConferenceUrl());
+        response.setFileUrl(task.getFileUrl());
         response.setStatus(task.getStatus());
         response.setPriority(task.getPriority());
         response.setDueDate(task.getDueDate());
@@ -258,6 +273,7 @@ public class TaskController {
 
         response.setCreatedAt(task.getCreatedAt());
         response.setUpdatedAt(task.getUpdatedAt());
+        response.setTaskVersion(task.getTaskVersion());
 
         return response;
     }

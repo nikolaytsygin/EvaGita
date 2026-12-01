@@ -24,14 +24,14 @@ class UserServiceImplTest {
         userRepository = mock(UserRepository.class);
         userService = new UserServiceImpl(
                 userRepository,
-                new PasswordHashService(new BCryptPasswordEncoder())
+                new PasswordHashService(new BCryptPasswordEncoder()), mock(EmailVerificationService.class)
         );
     }
 
     @Test
     void shouldHashPasswordWhenCreatingUser() {
         User user = new User("new-user", "new@example.com", "password");
-        when(userRepository.save(user)).thenReturn(user);
+        when(userRepository.saveAndFlush(user)).thenReturn(user);
 
         userService.createUser(user);
 
@@ -40,7 +40,7 @@ class UserServiceImplTest {
                 "password",
                 user.getPassword()
         )).isTrue();
-        verify(userRepository).save(user);
+        verify(userRepository).saveAndFlush(user);
     }
 
     @Test
@@ -61,19 +61,20 @@ class UserServiceImplTest {
     }
 
     @Test
-    void shouldNotHashExistingBcryptValueAgain() {
+    void shouldHashBcryptShapedRegistrationInput() {
         PasswordHashService passwordHashService = new PasswordHashService(
                 new BCryptPasswordEncoder()
         );
-        String existingHash = passwordHashService.encodeIfNeeded("password");
+        String existingHash = passwordHashService.encode("password");
         User user = new User("existing", "existing@example.com", existingHash);
-        when(userRepository.save(user)).thenReturn(user);
+        when(userRepository.saveAndFlush(user)).thenReturn(user);
 
         userService.createUser(user);
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(captor.capture());
-        assertThat(captor.getValue().getPassword()).isEqualTo(existingHash);
+        verify(userRepository).saveAndFlush(captor.capture());
+        assertThat(captor.getValue().getPassword()).isNotEqualTo(existingHash);
+        assertThat(passwordHashService.matches(existingHash, captor.getValue().getPassword())).isTrue();
     }
 
     @Test
@@ -83,10 +84,10 @@ class UserServiceImplTest {
                 .thenReturn(java.util.Optional.of(existing));
         when(userRepository.save(existing)).thenReturn(existing);
 
-        userService.updateCurrentUser("user-a", "updated-user", "updated@example.com");
+        userService.updateCurrentUser("user-a", "updated-user", "a@example.com");
 
         assertThat(existing.getUsername()).isEqualTo("updated-user");
-        assertThat(existing.getEmail()).isEqualTo("updated@example.com");
+        assertThat(existing.getEmail()).isEqualTo("a@example.com");
         assertThat(existing.getPassword()).isEqualTo("hashed-password");
         assertThat(existing.getTokenVersion()).isEqualTo(1L);
         verify(userRepository).save(existing);
@@ -115,7 +116,7 @@ class UserServiceImplTest {
 
     @Test
     void shouldChangePasswordOnlyAfterMatchingCurrentPassword() {
-        User existing = new User("user-a", "a@example.com", "old-password");
+        User existing = new User("user-a", "a@example.com", new BCryptPasswordEncoder().encode("old-password"));
         when(userRepository.findByUsernameForUpdate("user-a"))
                 .thenReturn(java.util.Optional.of(existing));
         when(userRepository.save(existing)).thenReturn(existing);

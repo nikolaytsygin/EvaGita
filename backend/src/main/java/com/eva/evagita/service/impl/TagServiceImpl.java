@@ -66,6 +66,8 @@ public class TagServiceImpl implements TagService {
         }
 
         existingTag.setName(tag.getName());
+        if (tag.getColor() != null) existingTag.setColor(tag.getColor());
+        if (tag.getDescription() != null) existingTag.setDescription(tag.getDescription());
 
         return tagRepository.save(existingTag);
     }

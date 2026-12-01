@@ -56,6 +56,12 @@ public class NotificationController {
         return notificationService.countUnreadNotifications(currentUser);
     }
 
+    @PatchMapping("/read")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void markAllRead() {
+        notificationService.markAllRead(getCurrentUser());
+    }
+
     @PatchMapping("/{id}/read")
     public NotificationResponse markAsRead(
             @PathVariable Long id

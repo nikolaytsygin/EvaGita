@@ -157,6 +157,23 @@ class NotificationSecurityIntegrationTest extends PostgresIntegrationTest {
                 });
     }
 
+    @Test
+    void markAllReadIsIdempotentAndScopedToCurrentUser() throws Exception {
+        var own = createNotification(testUser, "Own notification");
+        var foreign = createNotification(anotherUser, "Foreign notification");
+
+        mockMvc.perform(patch("/api/notifications/read"))
+                .andExpect(status().isUnauthorized());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(patch("/api/notifications/read")
+                            .header("Authorization", "Bearer " + testUserToken))
+                    .andExpect(status().isNoContent());
+        }
+
+        assertThat(notificationRepository.findById(own.getId()).orElseThrow().isRead()).isTrue();
+        assertThat(notificationRepository.findById(foreign.getId()).orElseThrow().isRead()).isFalse();
+    }
+
     private Notification createNotification(User owner, String message) {
         Notification notification = new Notification();
         notification.setUser(owner);

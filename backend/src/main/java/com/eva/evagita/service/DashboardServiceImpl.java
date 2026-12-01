@@ -4,15 +4,27 @@ import com.eva.evagita.dto.DashboardResponse;
 import com.eva.evagita.model.TaskPriority;
 import com.eva.evagita.model.TaskStatus;
 import com.eva.evagita.model.User;
+import com.eva.evagita.model.Task;
+import com.eva.evagita.dto.TaskResponse;
+import org.springframework.data.domain.PageRequest;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class DashboardServiceImpl implements DashboardService {
 
     private final TaskService taskService;
+    private final BusinessClock businessClock;
+
+    @Autowired
+    public DashboardServiceImpl(TaskService taskService, BusinessClock businessClock) {
+        this.taskService = taskService;
+        this.businessClock = businessClock;
+    }
 
     public DashboardServiceImpl(TaskService taskService) {
-        this.taskService = taskService;
+        this(taskService, new BusinessClock(java.time.Clock.systemUTC(), new com.eva.evagita.config.BusinessTimeProperties()));
     }
 
     @Override
@@ -68,6 +80,8 @@ public class DashboardServiceImpl implements DashboardService {
         response.setOverdueTasks(
                 taskService.countOverdueTasks(user)
         );
+        response.setBusinessDate(businessClock.currentDate());
+        response.setTaskPreview(taskService.getDashboardPreview(user));
 
         return response;
     }

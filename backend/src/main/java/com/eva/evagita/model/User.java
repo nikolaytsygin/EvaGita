@@ -25,6 +25,11 @@ public class User {
     private String email;
 
     @Column(nullable = false)
+    private boolean emailVerified;
+
+    private String pendingEmail;
+
+    @Column(nullable = false)
     private String password;
 
     @Column(nullable = false, updatable = false)
@@ -65,6 +70,22 @@ public class User {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public String getPendingEmail() {
+        return pendingEmail;
+    }
+
+    public void setPendingEmail(String pendingEmail) {
+        this.pendingEmail = pendingEmail;
     }
 
     public String getPassword() {

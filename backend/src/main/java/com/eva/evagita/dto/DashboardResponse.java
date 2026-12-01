@@ -1,5 +1,8 @@
 package com.eva.evagita.dto;
 
+import java.time.LocalDate;
+import java.util.List;
+
 public class DashboardResponse {
 
     private Long totalTasks;
@@ -10,6 +13,8 @@ public class DashboardResponse {
     private Long mediumPriorityTasks;
     private Long highPriorityTasks;
     private Long overdueTasks;
+    private LocalDate businessDate;
+    private List<TaskResponse> taskPreview = List.of();
 
     public DashboardResponse() {
     }
@@ -77,4 +82,9 @@ public class DashboardResponse {
     public void setOverdueTasks(Long overdueTasks) {
         this.overdueTasks = overdueTasks;
     }
+
+    public LocalDate getBusinessDate() { return businessDate; }
+    public void setBusinessDate(LocalDate businessDate) { this.businessDate = businessDate; }
+    public List<TaskResponse> getTaskPreview() { return taskPreview; }
+    public void setTaskPreview(List<TaskResponse> taskPreview) { this.taskPreview = taskPreview; }
 }

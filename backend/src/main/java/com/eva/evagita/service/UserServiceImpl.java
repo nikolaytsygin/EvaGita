@@ -15,21 +15,27 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordHashService passwordHashService;
+    private final EmailVerificationService verification;
 
     public UserServiceImpl(
             UserRepository userRepository,
-            PasswordHashService passwordHashService
+            PasswordHashService passwordHashService,
+            EmailVerificationService verification
     ) {
         this.userRepository = userRepository;
         this.passwordHashService = passwordHashService;
+        this.verification = verification;
     }
 
     @Override
+    @Transactional
     public User createUser(User user) {
         validateUser(user);
         user.setEmail(LoginRateLimiter.normalizeEmail(user.getEmail()));
-        user.setPassword(passwordHashService.encodeIfNeeded(user.getPassword()));
-        return userRepository.save(user);
+        user.setPassword(passwordHashService.encode(user.getPassword()));
+        User saved = userRepository.saveAndFlush(user);
+        verification.request(saved.getUsername(), false, null, "registration:" + saved.getId());
+        return saved;
     }
 
     @Override
@@ -51,11 +57,10 @@ public class UserServiceImpl implements UserService {
         validateProfile(newUsername, email);
 
         String normalizedEmail = LoginRateLimiter.normalizeEmail(email);
-        boolean identityChanged = !existingUser.getUsername().equals(newUsername)
-                || !existingUser.getEmail().equals(normalizedEmail);
+        rejectDirectEmailChange(existingUser, normalizedEmail);
+        boolean identityChanged = !existingUser.getUsername().equals(newUsername);
 
         existingUser.setUsername(newUsername);
-        existingUser.setEmail(normalizedEmail);
         if (identityChanged) {
             existingUser.revokeTokens();
         }
@@ -82,7 +87,7 @@ public class UserServiceImpl implements UserService {
             throw new IllegalArgumentException("New password must not be empty");
         }
 
-        existingUser.setPassword(passwordHashService.encodeIfNeeded(newPassword));
+        existingUser.setPassword(passwordHashService.encode(newPassword));
         existingUser.revokeTokens();
         userRepository.save(existingUser);
     }
@@ -119,13 +124,12 @@ public class UserServiceImpl implements UserService {
         validateUser(user);
 
         String normalizedEmail = LoginRateLimiter.normalizeEmail(user.getEmail());
-        String encodedPassword = passwordHashService.encodeIfNeeded(user.getPassword());
+        rejectDirectEmailChange(existingUser, normalizedEmail);
+        String encodedPassword = passwordHashService.encode(user.getPassword());
         boolean changed = !existingUser.getUsername().equals(user.getUsername())
-                || !existingUser.getEmail().equals(normalizedEmail)
                 || !existingUser.getPassword().equals(encodedPassword);
 
         existingUser.setUsername(user.getUsername());
-        existingUser.setEmail(normalizedEmail);
         existingUser.setPassword(encodedPassword);
         if (changed) {
             existingUser.revokeTokens();
@@ -138,6 +142,12 @@ public class UserServiceImpl implements UserService {
     public void deleteUser(Long id) {
         User existingUser = getUserById(id);
         userRepository.delete(existingUser);
+    }
+
+    private void rejectDirectEmailChange(User existingUser, String normalizedEmail) {
+        if (!LoginRateLimiter.normalizeEmail(existingUser.getEmail()).equals(normalizedEmail)) {
+            throw new IllegalArgumentException("Use the email verification flow to change the address");
+        }
     }
 
     private void validateUser(User user) {

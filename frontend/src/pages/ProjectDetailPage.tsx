@@ -1,3 +1,4 @@
+import LinkifiedText from '../components/LinkifiedText'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getProjectById, updateProject } from '../api/projects'
@@ -28,7 +29,7 @@ export default function ProjectDetailPage() {
             {tasksUnavailable ? <p role="alert">Не удалось загрузить задачи проекта.</p> :
               !tasks ? <p role="status">Загрузка задач…</p> :
               tasks.length === 0 ? <p>В проекте пока нет задач.</p> :
-              <ul>{tasks.map((task) => <li key={task.id}><Link to={`/tasks/${task.id}`}>{task.title}</Link></li>)}</ul>}
+              <ul>{tasks.map((task) => <li key={task.id}><LinkifiedText text={task.title} textHref={`/tasks/${task.id}`} /></li>)}</ul>}
           </section>
         </>
       )}

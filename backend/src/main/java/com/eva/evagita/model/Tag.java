@@ -27,6 +27,19 @@ public class Tag {
     @Column(nullable = false)
     private String name;
 
+    @jakarta.validation.constraints.Pattern(regexp = "#[0-9a-fA-F]{6}")
+    @Column(length = 7)
+    private String color;
+
+    @jakarta.validation.constraints.Size(max = 1000)
+    @Column(columnDefinition = "text")
+    private String description;
+
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     @JsonIgnore

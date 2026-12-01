@@ -3,43 +3,36 @@ package com.eva.evagita.security;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-
 @Service
 public class PasswordHashService {
 
     private final PasswordEncoder passwordEncoder;
+    private final String dummyHash;
 
     public PasswordHashService(PasswordEncoder passwordEncoder) {
         this.passwordEncoder = passwordEncoder;
+        this.dummyHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
 
-    public String encodeIfNeeded(String password) {
-        if (password == null || isBcryptHash(password)) {
-            return password;
-        }
-
-        return passwordEncoder.encode(password);
+    public String encode(String rawPassword) {
+        return passwordEncoder.encode(rawPassword);
     }
 
     public boolean matches(String rawPassword, String storedPassword) {
-        if (rawPassword == null || storedPassword == null) {
+        boolean supported = isBcryptHash(storedPassword);
+        try {
+            // Invalid formats still perform BCrypt work, including unknown accounts.
+            boolean matches = passwordEncoder.matches(
+                    rawPassword == null ? "" : rawPassword,
+                    supported ? storedPassword : dummyHash);
+            return rawPassword != null && supported && matches;
+        } catch (IllegalArgumentException invalidPassword) {
             return false;
         }
-
-        if (isBcryptHash(storedPassword)) {
-            return passwordEncoder.matches(rawPassword, storedPassword);
-        }
-
-        return MessageDigest.isEqual(
-                rawPassword.getBytes(StandardCharsets.UTF_8),
-                storedPassword.getBytes(StandardCharsets.UTF_8)
-        );
     }
 
     public boolean isBcryptHash(String value) {
         return value != null
-                && value.matches("\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}");
+                && value.matches("\\$2[aby]\\$(0[4-9]|[12][0-9]|3[01])\\$[./A-Za-z0-9]{53}");
     }
 }

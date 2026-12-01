@@ -3,6 +3,7 @@ package com.eva.evagita.model;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "notifications")
@@ -11,6 +12,11 @@ public class Notification {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "task_id")
+    private Long taskId;
+
+    public Long getTaskId() { return taskId; }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
@@ -31,6 +37,12 @@ public class Notification {
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "event_id", columnDefinition = "uuid")
+    private UUID eventId;
+
+    @Column(name = "overdue_cycle_key", length = 255)
+    private String overdueCycleKey;
 
     public Notification() {
     }
@@ -97,5 +109,21 @@ public class Notification {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public UUID getEventId() {
+        return eventId;
+    }
+
+    public void setEventId(UUID eventId) {
+        this.eventId = eventId;
+    }
+
+    public String getOverdueCycleKey() {
+        return overdueCycleKey;
+    }
+
+    public void setOverdueCycleKey(String overdueCycleKey) {
+        this.overdueCycleKey = overdueCycleKey;
     }
 }

@@ -1,9 +1,11 @@
+import LinkifiedText from '../components/LinkifiedText'
+import HttpUrlInput from '../components/HttpUrlInput'
 import DateInput from '../components/DateInput'
 import UiIcon from '../components/UiIcon'
 import TaskRecord from '../components/TaskRecord'
 import ActionMenu from '../components/ActionMenu'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
+import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { useAuth } from '../hooks/useAuth'
 import { getProjects } from '../api/projects'
@@ -37,6 +39,8 @@ const priorityLabels: Record<TaskPriority, string> = { LOW: 'Низкий', MEDI
 const emptyForm: TaskRequest = {
   title: '',
   description: '',
+  videoConferenceUrl: '',
+  fileUrl: '',
   status: 'TODO',
   priority: 'MEDIUM',
   dueDate: null,
@@ -95,11 +99,11 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   useEffect(() => {
     const element = dialog.current
     if (editorOpen && element && !element.open) {
-      if (detailTask) element.show()
-      else element.showModal()
+      element.showModal()
+      element.querySelector<HTMLInputElement>('input[type="text"]')?.focus({ preventScroll: true })
     }
     if (!editorOpen && element?.open) element.close()
-  }, [editorOpen, detailTask])
+  }, [editorOpen])
 
   useEffect(() => {
     searchRef.current = search
@@ -206,6 +210,8 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         ...form,
         title: form.title.trim(),
         description: form.description.trim(),
+        videoConferenceUrl: form.videoConferenceUrl?.trim() ?? '',
+        fileUrl: form.fileUrl?.trim() ?? '',
         dueDate: form.dueDate || null,
         projectId: form.projectId || null,
         taskVersion: editingId === null
@@ -274,6 +280,8 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
     setForm({
       title: task.title,
       description: task.description ?? '',
+      videoConferenceUrl: task.videoConferenceUrl ?? '',
+      fileUrl: task.fileUrl ?? '',
       status: task.status,
       priority: task.priority,
       dueDate: task.dueDate,
@@ -349,6 +357,8 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       setForm({
         title: currentTask.title,
         description: currentTask.description ?? '',
+        videoConferenceUrl: currentTask.videoConferenceUrl ?? '',
+        fileUrl: currentTask.fileUrl ?? '',
         status: currentTask.status,
         priority: currentTask.priority,
         dueDate: currentTask.dueDate,
@@ -416,7 +426,20 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       </header>)}
 
       <dialog ref={dialog} className="task-form-section workspace-card task-editor" aria-labelledby={dialogTitle}
-        onKeyDown={(event) => { if (detailTask && event.key === 'Escape') { event.preventDefault(); closeEditor() } }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href]',
+          )).filter(control => control.getClientRects().length > 0)
+          const first = controls[0], last = controls.at(-1)
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last?.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first?.focus()
+          }
+        }}
         onCancel={(event) => { event.preventDefault(); closeEditor() }}>
         <button className="editor-close" type="button" aria-label="Закрыть редактор задачи" onClick={closeEditor}>×</button>
         <h2 id={dialogTitle}>
@@ -518,6 +541,17 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
                 </option>
               ))}
             </select>
+          </label>
+
+          <label className="task-link-field">
+            Видеоконференция
+            <span><HttpUrlInput value={form.videoConferenceUrl ?? ''} label="Ссылка на видеоконференцию" onChange={value => setForm({ ...form, videoConferenceUrl: value })} />
+              <small>Необязательно. Ссылка для подключения к встрече.</small></span>
+          </label>
+          <label className="task-link-field">
+            Файл в хранилище
+            <span><HttpUrlInput value={form.fileUrl ?? ''} label="Ссылка на файл" onChange={value => setForm({ ...form, fileUrl: value })} />
+              <small>Необязательно. Доступ к файлу настраивается в самом хранилище.</small></span>
           </label>
 
           <fieldset>
@@ -714,8 +748,8 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
             const rows = group.map((task) => (
               <article className={`task-row task-card--${task.status.toLowerCase()}`} key={task.id}>
                 <div className="task-title-cell">
-                  <h3><Link to={`/tasks/${task.id}`}>{task.title}</Link></h3>
-                  {task.projectId !== null && <span className="project-pill">Проект: {projects.find((project) => project.id === task.projectId)?.name ?? `#${task.projectId}`}</span>}
+                  <h3><LinkifiedText text={task.title} textHref={`/tasks/${task.id}`} /></h3>
+                  {task.projectId !== null && <span className="project-pill">Проект: <LinkifiedText text={projects.find((project) => project.id === task.projectId)?.name ?? `#${task.projectId}`} /></span>}
                 </div>
                 <span className={`status-badge status-badge--${task.status.toLowerCase()}`}>{statusLabels[task.status]}</span>
                 <span className={`priority-label priority-label--${task.priority.toLowerCase()}`}><i aria-hidden="true" />{priorityLabels[task.priority]}</span>

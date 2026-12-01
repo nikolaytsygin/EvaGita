@@ -7,6 +7,24 @@ public class UserResponse {
     private Long id;
     private String username;
     private String email;
+    private boolean emailVerified;
+    private String pendingEmail;
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public String getPendingEmail() {
+        return pendingEmail;
+    }
+
+    public void setPendingEmail(String pendingEmail) {
+        this.pendingEmail = pendingEmail;
+    }
     private LocalDateTime createdAt;
 
     public UserResponse() {

@@ -13,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.security.test.context.support.WithMockUser;
 
 import java.util.Optional;
 
@@ -79,7 +78,12 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.username").value("testuser"))
                 .andExpect(jsonPath("$.email").value("test@example.com"))
-                .andExpect(jsonPath("$.token").value("valid.jwt.token"));
+                .andExpect(result -> {
+                    String setCookie = result.getResponse().getHeader("Set-Cookie");
+                    org.assertj.core.api.Assertions.assertThat(setCookie)
+                            .contains("EVAGITA_AUTH=")
+                            .contains("HttpOnly");
+                });
 
         verify(authenticationService)
                 .authenticate("test@example.com", "password");
@@ -128,15 +132,9 @@ class AuthControllerTest {
     }
 
     @Test
-    void shouldUpgradeLegacyPasswordAfterSuccessfulLogin() throws Exception {
-        User user = mock(User.class);
-        when(user.getId()).thenReturn(2L);
-        when(user.getUsername()).thenReturn("legacy-user");
-        when(user.getEmail()).thenReturn("legacy@example.com");
+    void shouldUseGenericFailureWhenLegacyPasswordIsRejected() throws Exception {
         when(authenticationService.authenticate("legacy@example.com", "legacy-password"))
-                .thenReturn(Optional.of(user));
-        when(jwtService.generateToken(user))
-                .thenReturn("valid.jwt.token");
+                .thenReturn(Optional.empty());
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(APPLICATION_JSON)
@@ -146,7 +144,10 @@ class AuthControllerTest {
                                   "password": "legacy-password"
                                 }
                                 """))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+
+        verify(jwtService, never()).generateToken(any(User.class));
 
         verify(authenticationService)
                 .authenticate("legacy@example.com", "legacy-password");
@@ -200,12 +201,24 @@ class AuthControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "testuser")
-    void shouldLogoutByRevokingCurrentUserTokens() throws Exception {
+    void shouldDeleteAuthCookieWithoutAuthentication() throws Exception {
         mockMvc.perform(post("/api/auth/logout"))
                 .andExpect(status().isNoContent());
+    }
 
-        verify(authenticationService).revokeTokens("testuser");
+    @Test
+    void shouldReturnCookieDeletionWithOriginalAttributes() throws Exception {
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent())
+                .andExpect(result -> {
+                    String setCookie = result.getResponse().getHeader("Set-Cookie");
+                    org.assertj.core.api.Assertions.assertThat(setCookie)
+                            .contains("EVAGITA_AUTH=")
+                            .contains("Max-Age=0")
+                            .contains("Path=/")
+                            .contains("HttpOnly")
+                            .contains("SameSite=Lax");
+                });
     }
 
     @Test

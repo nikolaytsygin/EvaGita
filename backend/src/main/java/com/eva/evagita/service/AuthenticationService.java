@@ -29,19 +29,8 @@ public class AuthenticationService {
                 LoginRateLimiter.normalizeEmail(email)
         ).orElse(null);
 
-        if (user == null
-                || !passwordHashService.matches(
-                        rawPassword,
-                        user.getPassword()
-                )) {
+        if (!passwordHashService.matches(rawPassword, user == null ? null : user.getPassword())) {
             return Optional.empty();
-        }
-
-        if (!passwordHashService.isBcryptHash(user.getPassword())) {
-            user.setPassword(
-                    passwordHashService.encodeIfNeeded(rawPassword)
-            );
-            userRepository.save(user);
         }
 
         return Optional.of(user);
@@ -53,5 +42,10 @@ public class AuthenticationService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         user.revokeTokens();
         userRepository.save(user);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findUser(String username) {
+        return userRepository.findByUsername(username);
     }
 }

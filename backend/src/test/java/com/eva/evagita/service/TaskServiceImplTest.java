@@ -5,6 +5,7 @@ import com.eva.evagita.event.TaskEvent;
 import com.eva.evagita.messaging.TaskEventProducer;
 import com.eva.evagita.model.NotificationType;
 import com.eva.evagita.exception.TaskNotFoundException;
+import com.eva.evagita.exception.TaskVersionConflictException;
 import com.eva.evagita.model.Task;
 import com.eva.evagita.model.TaskPriority;
 import com.eva.evagita.model.TaskStatus;
@@ -21,9 +22,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -74,11 +77,12 @@ class TaskServiceImplTest {
 
         assertSame(task, result);
         verify(taskRepository).save(task);
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_CREATED,
-                testUser.getId(),
-                task.getId(),
-                task.getTitle()
+        verify(taskEventProducer).send(argThat(event ->
+                event.type() == NotificationType.TASK_CREATED
+                        && Objects.equals(event.userId(), testUser.getId())
+                        && Objects.equals(event.taskId(), task.getId())
+                        && event.taskTitle().equals(task.getTitle())
+                        && event.eventId() != null
         ));
     }
 
@@ -93,11 +97,12 @@ class TaskServiceImplTest {
 
         taskService.createTask(task);
 
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_CREATED,
-                testUser.getId(),
-                1L,
-                "Created task"
+        verify(taskEventProducer).send(argThat(event ->
+                event.type() == NotificationType.TASK_CREATED
+                        && Objects.equals(event.userId(), testUser.getId())
+                        && Objects.equals(event.taskId(), 1L)
+                        && event.taskTitle().equals("Created task")
+                        && event.eventId() != null
         ));
     }
 
@@ -118,16 +123,17 @@ class TaskServiceImplTest {
 
         when(taskRepository.findByIdAndUser(id, testUser))
                 .thenReturn(Optional.of(existingTask));
-        when(taskRepository.save(existingTask))
+        when(taskRepository.saveAndFlush(existingTask))
                 .thenReturn(existingTask);
 
         taskService.updateTask(id, updatedTask, testUser);
 
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_UPDATED,
-                testUser.getId(),
-                id,
-                "Updated title"
+        verify(taskEventProducer).send(argThat(event ->
+                event.type() == NotificationType.TASK_UPDATED
+                        && Objects.equals(event.userId(), testUser.getId())
+                        && Objects.equals(event.taskId(), id)
+                        && event.taskTitle().equals("Updated title")
+                        && event.eventId() != null
         ));
     }
 
@@ -148,16 +154,17 @@ class TaskServiceImplTest {
 
         when(taskRepository.findByIdAndUser(id, testUser))
                 .thenReturn(Optional.of(existingTask));
-        when(taskRepository.save(existingTask))
+        when(taskRepository.saveAndFlush(existingTask))
                 .thenReturn(existingTask);
 
         taskService.updateTask(id, updatedTask, testUser);
 
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_COMPLETED,
-                testUser.getId(),
-                id,
-                "Completed task"
+        verify(taskEventProducer).send(argThat(event ->
+                event.type() == NotificationType.TASK_COMPLETED
+                        && Objects.equals(event.userId(), testUser.getId())
+                        && Objects.equals(event.taskId(), id)
+                        && event.taskTitle().equals("Completed task")
+                        && event.eventId() != null
         ));
     }
 
@@ -374,7 +381,7 @@ class TaskServiceImplTest {
 
         when(taskRepository.findByIdAndUser(id, testUser))
                 .thenReturn(Optional.of(existingTask));
-        when(taskRepository.save(existingTask))
+        when(taskRepository.saveAndFlush(existingTask))
                 .thenReturn(existingTask);
 
         Task result = taskService.updateTask(
@@ -395,7 +402,7 @@ class TaskServiceImplTest {
         assertSame(existingTask, result);
 
         verify(taskRepository).findByIdAndUser(id, testUser);
-        verify(taskRepository).save(existingTask);
+        verify(taskRepository).saveAndFlush(existingTask);
         verify(taskRepository, never()).findById(id);
     }
 
@@ -427,6 +434,73 @@ class TaskServiceImplTest {
 
         verify(taskRepository).findByIdAndUser(id, testUser);
         verify(taskRepository, never()).save(any(Task.class));
+    }
+
+    @Test
+    void updateTask_shouldAdvanceOverdueCycleWhenDueDateChanges() {
+        Long id = 3L;
+
+        Task existingTask = new Task();
+        existingTask.setId(id);
+        existingTask.setTitle("Old overdue task");
+        existingTask.setStatus(TaskStatus.TODO);
+        existingTask.setDueDate(LocalDate.of(2026, 11, 1));
+        existingTask.setUser(testUser);
+
+        Task updatedTask = new Task();
+        updatedTask.setTitle("Rescheduled overdue task");
+        updatedTask.setStatus(TaskStatus.TODO);
+        updatedTask.setDueDate(LocalDate.of(2026, 11, 2));
+
+        when(taskRepository.findByIdAndUser(id, testUser))
+                .thenReturn(Optional.of(existingTask));
+        when(taskRepository.saveAndFlush(existingTask)).thenReturn(existingTask);
+
+        taskService.updateTask(id, updatedTask, testUser);
+
+        assertEquals(1L, existingTask.getOverdueCycleVersion());
+    }
+
+    @Test
+    void updateTask_shouldRejectMissingExpectedVersion() {
+        Task update = new Task();
+        update.setTitle("Updated task");
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> taskService.updateTask(1L, update, testUser, null)
+        );
+
+        assertEquals(
+                "Task version is required when updating a task",
+                exception.getMessage()
+        );
+        verifyNoInteractions(taskRepository, taskEventProducer);
+    }
+
+    @Test
+    void updateTask_shouldRejectStaleExpectedVersion() {
+        Task existingTask = new Task();
+        existingTask.setId(1L);
+        existingTask.setTitle("Current task");
+        existingTask.setStatus(TaskStatus.TODO);
+        existingTask.setUser(testUser);
+
+        Task update = new Task();
+        update.setTitle("Stale update");
+        update.setStatus(TaskStatus.TODO);
+
+        when(taskRepository.findByIdAndUser(1L, testUser))
+                .thenReturn(Optional.of(existingTask));
+
+        assertThrows(
+                TaskVersionConflictException.class,
+                () -> taskService.updateTask(1L, update, testUser, 1L)
+        );
+
+        verify(taskRepository).findByIdAndUser(1L, testUser);
+        verify(taskRepository, never()).saveAndFlush(any(Task.class));
+        verifyNoInteractions(taskEventProducer);
     }
 
 

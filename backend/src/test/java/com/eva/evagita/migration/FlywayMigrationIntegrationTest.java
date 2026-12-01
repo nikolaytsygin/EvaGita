@@ -46,48 +46,70 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
         }
     }
 
-    private static final Set<String> EXPECTED_TABLES = Set.of(
-            "users", "projects", "tags", "tasks", "task_tags", "notifications"
-    );
+    private static final Set<String> EXPECTED_TABLES = new java.util.HashSet<>(Set.of(
+            "users", "projects", "tags", "tasks", "task_tags", "notifications", "daily_notes", "outbox_events", "email_verification_tokens", "password_recovery_tokens"
+    ));
 
-    private static final Set<String> EXPECTED_FOREIGN_KEYS = Set.of(
+    private static final Set<String> EXPECTED_FOREIGN_KEYS = new java.util.HashSet<>(Set.of(
             "fk9y21adhxn0ayjhfocscqox7bh",
             "fkhswfwa3ga88vxv1pmboss6jhm",
             "fk_tags_user",
             "fk7xi1reghkj37gqwlr1ujxrxll",
             "fkeiqe3k9ent7icelm1cihqn164",
             "fk_tasks_user",
-            "fksfhn82y57i3k9uxww1s007acc"
-    );
+            "fksfhn82y57i3k9uxww1s007acc", "fk_daily_notes_user", "email_verification_tokens_user_id_fkey", "password_recovery_tokens_user_id_fkey"
+    ));
 
-    private static final Set<String> EXPECTED_PRIMARY_KEYS = Set.of(
+    private static final Set<String> EXPECTED_PRIMARY_KEYS = new java.util.HashSet<>(Set.of(
             "users_pkey", "projects_pkey", "tags_pkey", "tasks_pkey",
-            "task_tags_pkey", "notifications_pkey"
-    );
+            "task_tags_pkey", "notifications_pkey", "daily_notes_pkey", "outbox_events_pkey", "email_verification_tokens_pkey", "password_recovery_tokens_pkey"
+    ));
 
-    private static final Set<String> EXPECTED_UNIQUES = Set.of(
+    private static final Set<String> EXPECTED_UNIQUES = new java.util.HashSet<>(Set.of(
             "uk6dotkott2kjsp8vw4d0m25fb7",
             "ukr43af9ap4edm43mmtq01oddj6",
-            "uk_tag_user_name"
-    );
+            "uk_tag_user_name", "daily_notes_user_id_key", "email_verification_tokens_digest_key", "password_recovery_tokens_digest_key"
+    ));
 
-    private static final Set<String> EXPECTED_CHECKS = Set.of(
-            "tasks_priority_check", "tasks_status_check", "notifications_type_check"
-    );
+    private static final Set<String> EXPECTED_CHECKS = new java.util.HashSet<>(Set.of(
+            "tasks_priority_check", "tasks_status_check", "notifications_type_check", "outbox_events_status_check",
+            "password_recovery_digest_check", "password_recovery_expiry_check"
+    ));
 
     private static final Set<String> EXPECTED_IDENTITY_SEQUENCES = Set.of(
             "users_id_seq", "projects_id_seq", "tags_id_seq",
-            "tasks_id_seq", "notifications_id_seq"
+            "tasks_id_seq", "notifications_id_seq", "daily_notes_id_seq"
     );
 
-    private static final Set<String> EXPECTED_INDEXES = Set.of(
+    private static final Set<String> EXPECTED_INDEXES = new java.util.HashSet<>(Set.of(
             "users_pkey", "projects_pkey", "tags_pkey", "uk_tag_user_name",
             "tasks_pkey", "task_tags_pkey", "notifications_pkey",
-            "uk6dotkott2kjsp8vw4d0m25fb7", "ukr43af9ap4edm43mmtq01oddj6"
-    );
+            "uk6dotkott2kjsp8vw4d0m25fb7", "ukr43af9ap4edm43mmtq01oddj6",
+            "ux_notifications_event_id", "ux_notifications_overdue_cycle_key",
+            "daily_notes_pkey", "daily_notes_user_id_key", "outbox_events_pkey",
+            "ix_outbox_pending", "ix_outbox_lease", "email_verification_tokens_pkey", "email_verification_tokens_digest_key",
+            "password_recovery_tokens_pkey", "password_recovery_tokens_digest_key"
+    ));
 
-    private static final Map<String, Map<String, ExpectedColumn>> EXPECTED_COLUMNS = Map.of(
+    private static final Map<String, Map<String, ExpectedColumn>> EXPECTED_COLUMNS = new java.util.HashMap<>(Map.of(
+            "password_recovery_tokens", Map.of(
+                    "user_id", requiredColumn("bigint"),
+                    "digest", requiredColumn("character varying(64)"),
+                    "target_email", requiredColumn("character varying(255)"),
+                    "token_version", requiredColumn("bigint"),
+                    "created_at", columnWithDefault("timestamp with time zone", "CURRENT_TIMESTAMP"),
+                    "expires_at", requiredColumn("timestamp with time zone")
+            ),
+            "email_verification_tokens", Map.of(
+                    "user_id", requiredColumn("bigint"),
+                    "digest", requiredColumn("character varying(64)"),
+                    "target_email", requiredColumn("character varying(255)"),
+                    "changes_email", requiredColumn("boolean"),
+                    "expires_at", requiredColumn("timestamp with time zone")
+            ),
             "users", Map.ofEntries(
+                    Map.entry("email_verified", columnWithDefault("boolean", "false")),
+                    Map.entry("pending_email", nullableColumn("character varying(255)")),
                     Map.entry("id", identityColumn("bigint")),
                     Map.entry("created_at", requiredColumn("timestamp(6) without time zone")),
                     Map.entry("email", requiredColumn("character varying(255)")),
@@ -106,10 +128,14 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
             ),
             "tags", Map.ofEntries(
                     Map.entry("id", identityColumn("bigint")),
+                    Map.entry("color", nullableColumn("character varying(7)")),
+                    Map.entry("description", nullableColumn("text")),
                     Map.entry("name", requiredColumn("character varying(255)")),
                     Map.entry("user_id", requiredColumn("bigint"))
             ),
             "tasks", Map.ofEntries(
+                    Map.entry("video_conference_url", nullableColumn("character varying(2048)")),
+                    Map.entry("file_url", nullableColumn("character varying(2048)")),
                     Map.entry("id", identityColumn("bigint")),
                     Map.entry("created_at", requiredColumn("timestamp(6) without time zone")),
                     Map.entry("description", nullableColumn("text")),
@@ -119,7 +145,9 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                     Map.entry("title", requiredColumn("character varying(255)")),
                     Map.entry("updated_at", requiredColumn("timestamp(6) without time zone")),
                     Map.entry("project_id", nullableColumn("bigint")),
-                    Map.entry("user_id", requiredColumn("bigint"))
+                    Map.entry("user_id", requiredColumn("bigint")),
+                    Map.entry("overdue_cycle_version", columnWithDefault("bigint", "0")),
+                    Map.entry("task_version", columnWithDefault("bigint", "0"))
             ),
             "task_tags", Map.ofEntries(
                     Map.entry("task_id", requiredColumn("bigint")),
@@ -132,9 +160,36 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                     Map.entry("read", requiredColumn("boolean")),
                     Map.entry("type", requiredColumn("character varying(255)")),
                     Map.entry("updated_at", requiredColumn("timestamp(6) without time zone")),
-                    Map.entry("user_id", requiredColumn("bigint"))
+                    Map.entry("user_id", requiredColumn("bigint")),
+                    Map.entry("event_id", nullableColumn("uuid")),
+                    Map.entry("overdue_cycle_key", nullableColumn("character varying(255)")),
+                    Map.entry("task_id", nullableColumn("bigint"))
+            ),
+            "daily_notes", Map.ofEntries(
+                    Map.entry("id", identityColumn("bigint")),
+                    Map.entry("user_id", requiredColumn("bigint")),
+                    Map.entry("today_note", columnWithDefault("character varying(4000)", "''::character varying")),
+                    Map.entry("tomorrow_note", columnWithDefault("character varying(4000)", "''::character varying")),
+                    Map.entry("business_date", requiredColumn("date")),
+                    Map.entry("created_at", requiredColumn("timestamp without time zone")),
+                    Map.entry("updated_at", requiredColumn("timestamp without time zone")),
+                    Map.entry("version", columnWithDefault("bigint", "0"))
+            ),
+            "outbox_events", Map.ofEntries(
+                    Map.entry("id", requiredColumn("uuid")),
+                    Map.entry("event_type", requiredColumn("character varying(100)")),
+                    Map.entry("aggregate_type", requiredColumn("character varying(100)")),
+                    Map.entry("aggregate_id", requiredColumn("character varying(100)")),
+                    Map.entry("payload", requiredColumn("text")),
+                    Map.entry("status", requiredColumn("character varying(20)")),
+                    Map.entry("attempts", columnWithDefault("integer", "0")),
+                    Map.entry("created_at", requiredColumn("timestamp(6) without time zone")),
+                    Map.entry("next_attempt_at", requiredColumn("timestamp(6) without time zone")),
+                    Map.entry("published_at", nullableColumn("timestamp(6) without time zone")),
+                    Map.entry("last_error", nullableColumn("text")),
+                    Map.entry("locked_until", nullableColumn("timestamp(6) without time zone"))
             )
-    );
+    ));
 
     private static final Map<String, String> EXPECTED_SEQUENCE_OWNERS = Map.of(
             "users.id", "public.users_id_seq",
@@ -142,9 +197,14 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
             "tags.id", "public.tags_id_seq",
             "tasks.id", "public.tasks_id_seq",
             "notifications.id", "public.notifications_id_seq"
+            , "daily_notes.id", "public.daily_notes_id_seq"
     );
 
-    private static final Set<ForeignKeyDefinition> EXPECTED_FOREIGN_KEY_DEFINITIONS = Set.of(
+    private static final Set<ForeignKeyDefinition> EXPECTED_FOREIGN_KEY_DEFINITIONS = new java.util.HashSet<>(Set.of(
+            new ForeignKeyDefinition("password_recovery_tokens_user_id_fkey", "password_recovery_tokens",
+                    "user_id", "users", "id", "NO ACTION", "CASCADE"),
+            new ForeignKeyDefinition("email_verification_tokens_user_id_fkey", "email_verification_tokens",
+                    "user_id", "users", "id", "NO ACTION", "CASCADE"),
             new ForeignKeyDefinition(
                     "fk9y21adhxn0ayjhfocscqox7bh", "notifications", "user_id",
                     "users", "id", "NO ACTION", "NO ACTION"),
@@ -165,10 +225,21 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                     "users", "id", "NO ACTION", "NO ACTION"),
             new ForeignKeyDefinition(
                     "fksfhn82y57i3k9uxww1s007acc", "tasks", "project_id",
-                    "projects", "id", "NO ACTION", "NO ACTION")
-    );
+                    "projects", "id", "NO ACTION", "NO ACTION"),
+            new ForeignKeyDefinition(
+                    "fk_daily_notes_user", "daily_notes", "user_id",
+                    "users", "id", "NO ACTION", "NO ACTION")
+    ));
 
-    private static final Set<IndexDefinition> EXPECTED_INDEX_DEFINITIONS = Set.of(
+    private static final Set<IndexDefinition> EXPECTED_INDEX_DEFINITIONS = new java.util.HashSet<>(Set.of(
+            new IndexDefinition("password_recovery_tokens_pkey", "password_recovery_tokens",
+                    true, true, List.of("user_id")),
+            new IndexDefinition("password_recovery_tokens_digest_key", "password_recovery_tokens",
+                    true, false, List.of("digest")),
+            new IndexDefinition("email_verification_tokens_pkey", "email_verification_tokens",
+                    true, true, List.of("user_id")),
+            new IndexDefinition("email_verification_tokens_digest_key", "email_verification_tokens",
+                    true, false, List.of("digest")),
             new IndexDefinition("users_pkey", "users", true, true, List.of("id")),
             new IndexDefinition("projects_pkey", "projects", true, true, List.of("id")),
             new IndexDefinition("tags_pkey", "tags", true, true, List.of("id")),
@@ -182,10 +253,24 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
             new IndexDefinition("uk6dotkott2kjsp8vw4d0m25fb7", "users", true, false,
                     List.of("email")),
             new IndexDefinition("ukr43af9ap4edm43mmtq01oddj6", "users", true, false,
-                    List.of("username"))
-    );
+                    List.of("username")),
+            new IndexDefinition("ux_notifications_event_id", "notifications", true, false,
+                    List.of("event_id")),
+            new IndexDefinition("ux_notifications_overdue_cycle_key", "notifications", true, false,
+                    List.of("overdue_cycle_key")),
+            new IndexDefinition("daily_notes_pkey", "daily_notes", true, true,
+                    List.of("id")),
+            new IndexDefinition("daily_notes_user_id_key", "daily_notes", true, false,
+                    List.of("user_id")),
+            new IndexDefinition("outbox_events_pkey", "outbox_events", true, true,
+                    List.of("id")),
+            new IndexDefinition("ix_outbox_pending", "outbox_events", false, false,
+                    List.of("status", "next_attempt_at", "created_at")),
+            new IndexDefinition("ix_outbox_lease", "outbox_events", false, false,
+                    List.of("status", "locked_until"))
+    ));
 
-    private static final Map<String, CheckExpectation> EXPECTED_CHECKS_BY_NAME = Map.of(
+    private static final Map<String, CheckExpectation> EXPECTED_CHECKS_BY_NAME = new java.util.HashMap<>(Map.of(
             "tasks_priority_check", new CheckExpectation(
                     "tasks_priority_check", "tasks", "priority",
                     Set.of("LOW", "MEDIUM", "HIGH")),
@@ -194,8 +279,11 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                     Set.of("TODO", "IN_PROGRESS", "DONE")),
             "notifications_type_check", new CheckExpectation(
                     "notifications_type_check", "notifications", "type",
-                    Set.of("TASK_CREATED", "TASK_UPDATED", "TASK_COMPLETED", "TASK_OVERDUE"))
-    );
+                    Set.of("TASK_CREATED", "TASK_UPDATED", "TASK_COMPLETED", "TASK_OVERDUE")),
+            "outbox_events_status_check", new CheckExpectation(
+                    "outbox_events_status_check", "outbox_events", "status",
+                    Set.of("PENDING", "PROCESSING", "PUBLISHED", "FAILED"))
+    ));
 
     private static final Pattern CHECK_LITERAL_PATTERN = Pattern.compile("'([A-Z_]+)'");
 
@@ -245,6 +333,46 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     ) {
     }
 
+    static {
+        EXPECTED_TABLES.add("email_outbox");
+        EXPECTED_FOREIGN_KEYS.add("email_outbox_user_id_fkey");
+        EXPECTED_PRIMARY_KEYS.add("email_outbox_pkey");
+        EXPECTED_UNIQUES.add("email_outbox_identity");
+        EXPECTED_CHECKS.addAll(Set.of("email_outbox_event_type_check","email_outbox_token_digest_check",
+                "email_outbox_status_check","email_outbox_attempts_check","email_outbox_expiry",
+                "email_outbox_processing","email_outbox_payload"));
+        EXPECTED_INDEXES.addAll(Set.of("email_outbox_pkey","email_outbox_identity","ix_email_outbox_ready",
+                "ix_email_outbox_lease","ix_email_outbox_expiry"));
+        EXPECTED_COLUMNS.put("email_outbox", Map.ofEntries(
+                Map.entry("id",requiredColumn("uuid")),
+                Map.entry("user_id",requiredColumn("bigint")),
+                Map.entry("event_type",requiredColumn("character varying(16)")),
+                Map.entry("token_digest",requiredColumn("character varying(64)")),
+                Map.entry("encrypted_payload",nullableColumn("text")),
+                Map.entry("status",columnWithDefault("character varying(16)","'PENDING'::character varying")),
+                Map.entry("attempts",columnWithDefault("integer","0")),
+                Map.entry("next_attempt_at",columnWithDefault("timestamp with time zone","CURRENT_TIMESTAMP")),
+                Map.entry("expires_at",requiredColumn("timestamp with time zone")),
+                Map.entry("created_at",columnWithDefault("timestamp with time zone","CURRENT_TIMESTAMP")),
+                Map.entry("updated_at",columnWithDefault("timestamp with time zone","CURRENT_TIMESTAMP")),
+                Map.entry("processed_at",nullableColumn("timestamp with time zone")),
+                Map.entry("lease_id",nullableColumn("uuid")),
+                Map.entry("locked_until",nullableColumn("timestamp with time zone")),
+                Map.entry("last_error",nullableColumn("character varying(32)"))));
+        EXPECTED_FOREIGN_KEY_DEFINITIONS.add(new ForeignKeyDefinition("email_outbox_user_id_fkey",
+                "email_outbox","user_id","users","id","NO ACTION","CASCADE"));
+        EXPECTED_INDEX_DEFINITIONS.addAll(Set.of(
+                new IndexDefinition("email_outbox_pkey","email_outbox",true,true,List.of("id")),
+                new IndexDefinition("email_outbox_identity","email_outbox",true,false,List.of("event_type","token_digest")),
+                new IndexDefinition("ix_email_outbox_ready","email_outbox",false,false,List.of("next_attempt_at","created_at")),
+                new IndexDefinition("ix_email_outbox_lease","email_outbox",false,false,List.of("locked_until")),
+                new IndexDefinition("ix_email_outbox_expiry","email_outbox",false,false,List.of("expires_at"))));
+        EXPECTED_CHECKS_BY_NAME.put("email_outbox_status_check",new CheckExpectation(
+                "email_outbox_status_check","email_outbox","status",Set.of("PENDING","PROCESSING","DELIVERED","DEAD","EXPIRED")));
+        EXPECTED_CHECKS_BY_NAME.put("email_outbox_event_type_check",new CheckExpectation(
+                "email_outbox_event_type_check","email_outbox","event_type",Set.of("VERIFICATION","RECOVERY")));
+    }
+
     @Autowired
     private Flyway flyway;
 
@@ -254,8 +382,8 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     @Test
     void migratesV1AndValidatesTheCompleteSchema() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("1");
-        assertThat(flyway.info().current().getDescription()).isEqualTo("initial schema");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("10");
+        assertThat(flyway.info().current().getDescription()).isEqualTo("task resource links");
 
         Set<String> tables = jdbcTemplate.queryForList(
                 """
@@ -270,13 +398,13 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
         assertThat(tables).containsExactlyInAnyOrderElementsOf(EXPECTED_TABLES);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT to_regclass('public.daily_notes')", String.class
-        )).isNull();
+        )).isEqualTo("daily_notes");
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND is_identity = 'YES'",
                 Integer.class
-        )).isEqualTo(5);
+        )).isEqualTo(6);
 
         assertColumnDefinitions();
         assertIdentityDefinitions();
@@ -294,10 +422,25 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 Integer.class
         )).isZero();
 
-        assertThat(flyway.info().applied()).hasSize(1);
+        assertThat(flyway.info().applied()).hasSize(10);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history "
                         + "WHERE version = '1' AND success = true",
+                Integer.class
+        )).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history "
+                        + "WHERE version = '2' AND success = true",
+                Integer.class
+        )).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history "
+                        + "WHERE version = '3' AND success = true",
+                Integer.class
+        )).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history "
+                        + "WHERE version = '5' AND success = true",
                 Integer.class
         )).isEqualTo(1);
     }
@@ -322,6 +465,21 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history "
                         + "WHERE version = '1' AND success = true",
+                Integer.class
+        )).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history "
+                        + "WHERE version = '2' AND success = true",
+                Integer.class
+        )).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history "
+                        + "WHERE version = '3' AND success = true",
+                Integer.class
+        )).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history "
+                        + "WHERE version = '5' AND success = true",
                 Integer.class
         )).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject(
@@ -547,7 +705,11 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
         ).stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
         assertThat(actualChecks.keySet())
-                .containsExactlyInAnyOrderElementsOf(EXPECTED_CHECKS_BY_NAME.keySet());
+                .containsExactlyInAnyOrderElementsOf(EXPECTED_CHECKS);
+        assertThat(actualChecks.get("password_recovery_digest_check").definition())
+                .contains("digest", "~", "^[0-9a-f]{64}$");
+        assertThat(actualChecks.get("password_recovery_expiry_check").definition())
+                .contains("expires_at > created_at");
 
         EXPECTED_CHECKS_BY_NAME.forEach((name, expected) -> {
             ActualCheck actual = actualChecks.get(name);
@@ -607,7 +769,11 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 .withFailMessage("Unexpected index definitions")
                 .containsExactlyInAnyOrderElementsOf(EXPECTED_INDEX_DEFINITIONS);
         assertThat(actualDefinitions)
-                .allMatch(IndexDefinition::unique, "all V1 indexes must be unique backing indexes");
+                .allMatch(index -> index.unique()
+                                || index.name().equals("ix_outbox_pending")
+                                || index.name().equals("ix_outbox_lease")
+                                || Set.of("ix_email_outbox_ready","ix_email_outbox_lease","ix_email_outbox_expiry").contains(index.name()),
+                        "non-unique indexes are allowed only for outbox dispatcher scans");
     }
 
     private static ExpectedColumn requiredColumn(String dataType) {

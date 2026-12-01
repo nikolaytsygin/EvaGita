@@ -1,6 +1,7 @@
 package com.eva.evagita.messaging;
 
 import com.eva.evagita.PostgresIntegrationTest;
+import com.eva.evagita.event.TaskEvent;
 import com.eva.evagita.model.Notification;
 import com.eva.evagita.model.NotificationType;
 import com.eva.evagita.model.User;
@@ -17,9 +18,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -56,12 +63,29 @@ class NotificationIntegrationTest extends PostgresIntegrationTest {
 
     private String testUserToken;
 
+    @Autowired
+    private TaskEventConsumer taskEventConsumer;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
                 .webAppContextSetup(webApplicationContext)
                 .apply(springSecurity())
                 .build();
+
+        jdbcTemplate.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS ux_notifications_event_id
+                ON notifications (event_id)
+                WHERE event_id IS NOT NULL
+                """);
+        jdbcTemplate.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS ux_notifications_overdue_cycle_key
+                ON notifications (overdue_cycle_key)
+                WHERE overdue_cycle_key IS NOT NULL
+                """);
 
         notificationRepository.deleteAll();
         notificationRepository.flush();
@@ -113,8 +137,65 @@ class NotificationIntegrationTest extends PostgresIntegrationTest {
         assertThat(notification.getMessage())
                 .isEqualTo("Task created: Notification integration task");
 
+        Long taskId = taskRepository.findAll().getFirst().getId();
+        assertThat(notification.getTaskId()).isEqualTo(taskId);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/tasks/{id}", taskId)
+                        .header("Authorization", "Bearer " + testUserToken))
+                .andExpect(status().isOk());
+
         assertThat(notification.isRead())
                 .isFalse();
+    }
+
+    @Test
+    void shouldIgnoreRedeliveryOfTheSameEvent() {
+        UUID eventId = UUID.randomUUID();
+        TaskEvent event = new TaskEvent(
+                NotificationType.TASK_UPDATED,
+                testUser.getId(),
+                42L,
+                "Repeated task event",
+                eventId,
+                null
+        );
+
+        taskEventConsumer.consume(event);
+        taskEventConsumer.consume(event);
+
+        assertThat(notificationRepository.findAllByUserOrderByCreatedAtDesc(testUser))
+                .hasSize(1)
+                .first()
+                .extracting(Notification::getEventId)
+                .isEqualTo(eventId);
+    }
+
+    @Test
+    void shouldDeduplicateConcurrentDeliveryOfTheSameEvent() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        TaskEvent event = new TaskEvent(
+                NotificationType.TASK_UPDATED,
+                testUser.getId(),
+                43L,
+                "Concurrent task event",
+                eventId,
+                null
+        );
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
+            List<Future<?>> deliveries = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                deliveries.add(executor.submit(() -> taskEventConsumer.consume(event)));
+            }
+            for (Future<?> delivery : deliveries) {
+                delivery.get();
+            }
+        }
+
+        assertThat(notificationRepository.findAllByUserOrderByCreatedAtDesc(testUser))
+                .hasSize(1)
+                .first()
+                .extracting(Notification::getEventId)
+                .isEqualTo(eventId);
     }
 
     private Notification waitForNotification() throws InterruptedException {

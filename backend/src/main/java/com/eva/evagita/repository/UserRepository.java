@@ -24,6 +24,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select user from User user where lower(user.email) = lower(:email)")
     Optional<User> findByEmailForUpdate(@Param("email") String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select user from User user where user.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("select (count(user) > 0) from User user where lower(user.email) = lower(:email) and user.id <> :id")
+    boolean emailUsedByAnotherUser(@Param("email") String email, @Param("id") Long id);
+
     boolean existsByUsername(String username);
 
     boolean existsByEmail(String email);

@@ -91,6 +91,8 @@ public class UserController {
         response.setId(user.getId());
         response.setUsername(user.getUsername());
         response.setEmail(user.getEmail());
+        response.setEmailVerified(user.isEmailVerified());
+        response.setPendingEmail(user.getPendingEmail());
         response.setCreatedAt(user.getCreatedAt());
         return response;
     }

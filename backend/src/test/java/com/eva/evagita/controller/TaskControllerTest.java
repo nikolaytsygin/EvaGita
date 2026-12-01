@@ -3,6 +3,7 @@ package com.eva.evagita.controller;
 import com.eva.evagita.dto.TaskResponse;
 import com.eva.evagita.exception.GlobalExceptionHandler;
 import com.eva.evagita.exception.TaskNotFoundException;
+import com.eva.evagita.exception.TaskVersionConflictException;
 import com.eva.evagita.model.Task;
 import com.eva.evagita.model.TaskPriority;
 import com.eva.evagita.model.TaskStatus;
@@ -28,6 +29,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -333,7 +335,8 @@ class TaskControllerTest {
         when(taskService.updateTask(
                 eq(1L),
                 any(Task.class),
-                eq(testUser)
+                eq(testUser),
+                eq(0L)
         )).thenReturn(task);
 
         mockMvc.perform(put("/api/tasks/1")
@@ -344,7 +347,8 @@ class TaskControllerTest {
                                   "title": "Updated task",
                                   "description": "Updated description",
                                   "status": "IN_PROGRESS",
-                                  "priority": "HIGH"
+                                  "priority": "HIGH",
+                                  "taskVersion": 0
                                 }
                                 """))
                 .andExpect(status().isOk())
@@ -356,8 +360,54 @@ class TaskControllerTest {
         verify(taskService).updateTask(
                 eq(1L),
                 any(Task.class),
-                eq(testUser)
+                eq(testUser),
+                eq(0L)
         );
+    }
+
+    @Test
+    void shouldReturn400WhenTaskVersionIsMissingOnUpdate() throws Exception {
+        mockMvc.perform(put("/api/tasks/1")
+                        .with(user("test-user"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Updated task",
+                                  "status": "IN_PROGRESS",
+                                  "priority": "HIGH"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Task version is required when updating a task"));
+
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void shouldReturn409WhenTaskVersionIsStale() throws Exception {
+        when(taskService.updateTask(
+                eq(1L),
+                any(Task.class),
+                eq(testUser),
+                eq(0L)
+        )).thenThrow(new TaskVersionConflictException(1L));
+
+        mockMvc.perform(put("/api/tasks/1")
+                        .with(user("test-user"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Stale update",
+                                  "status": "IN_PROGRESS",
+                                  "priority": "HIGH",
+                                  "taskVersion": 0
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message")
+                        .value("Task 1 was modified by another request; the task version is stale"));
     }
 
     @Test

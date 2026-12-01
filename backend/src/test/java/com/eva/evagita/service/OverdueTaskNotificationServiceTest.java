@@ -19,8 +19,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
+import org.mockito.ArgumentCaptor;
 
 import static org.mockito.Mockito.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(MockitoExtension.class)
 class OverdueTaskNotificationServiceTest {
@@ -79,18 +82,18 @@ class OverdueTaskNotificationServiceTest {
 
         service.notifyOverdueTasks();
 
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_OVERDUE,
+        verify(taskEventProducer).send(TaskEvent.overdue(
                 1L,
                 10L,
-                "Overdue task 1"
+                "Overdue task 1",
+                "task:10:due:2026-11-03:version:0"
         ));
 
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_OVERDUE,
+        verify(taskEventProducer).send(TaskEvent.overdue(
                 1L,
                 20L,
-                "Overdue task 2"
+                "Overdue task 2",
+                "task:20:due:2026-11-01:version:0"
         ));
 
         verify(taskEventProducer, times(2)).send(any(TaskEvent.class));
@@ -123,17 +126,17 @@ class OverdueTaskNotificationServiceTest {
 
         service.notifyOverdueTasks();
 
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_OVERDUE,
+        verify(taskEventProducer).send(TaskEvent.overdue(
                 1L,
                 10L,
-                "First user's overdue task"
+                "First user's overdue task",
+                "task:10:due:2026-11-03:version:0"
         ));
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_OVERDUE,
+        verify(taskEventProducer).send(TaskEvent.overdue(
                 2L,
                 20L,
-                "Second user's overdue task"
+                "Second user's overdue task",
+                "task:20:due:2026-11-02:version:0"
         ));
         verify(taskEventProducer, times(2)).send(any(TaskEvent.class));
     }
@@ -163,11 +166,11 @@ class OverdueTaskNotificationServiceTest {
 
         service.notifyOverdueTasks();
 
-        verify(taskEventProducer).send(new TaskEvent(
-                NotificationType.TASK_OVERDUE,
+        verify(taskEventProducer).send(TaskEvent.overdue(
                 1L,
                 20L,
-                "Open overdue task"
+                "Open overdue task",
+                "task:20:due:2026-11-03:version:0"
         ));
         verify(taskEventProducer, times(1)).send(any(TaskEvent.class));
     }
@@ -194,5 +197,37 @@ class OverdueTaskNotificationServiceTest {
         service.notifyOverdueTasks();
 
         verify(taskEventProducer, never()).send(any(TaskEvent.class));
+    }
+
+    @Test
+    void notifyOverdueTasks_shouldReuseEventIdForTheSameCycle() {
+        when(testUser.getId()).thenReturn(1L);
+
+        Task overdueTask = new Task();
+        overdueTask.setId(30L);
+        overdueTask.setTitle("Stable overdue task");
+        overdueTask.setStatus(TaskStatus.TODO);
+        overdueTask.setDueDate(BUSINESS_DATE.minusDays(1));
+        overdueTask.setUser(testUser);
+
+        when(taskRepository.findAllByDueDateBeforeAndStatusNot(
+                BUSINESS_DATE,
+                TaskStatus.DONE
+        )).thenReturn(List.of(overdueTask));
+
+        service.notifyOverdueTasks();
+        service.notifyOverdueTasks();
+
+        ArgumentCaptor<TaskEvent> captor =
+                ArgumentCaptor.forClass(TaskEvent.class);
+        verify(taskEventProducer, times(2)).send(captor.capture());
+
+        List<TaskEvent> events = captor.getAllValues();
+        assertThat(events).hasSize(2);
+        assertThat(events.get(0).eventId())
+                .isEqualTo(events.get(1).eventId());
+        assertThat(events.get(0).overdueCycleKey())
+                .isEqualTo(events.get(1).overdueCycleKey());
+        assertThat(events.get(0).eventId()).isInstanceOf(UUID.class);
     }
 }

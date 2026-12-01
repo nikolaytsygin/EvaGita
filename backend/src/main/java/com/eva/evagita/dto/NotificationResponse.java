@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 public class NotificationResponse {
 
     private Long id;
+    private Long taskId;
     private NotificationType type;
     private String message;
     private boolean read;
@@ -34,7 +35,7 @@ public class NotificationResponse {
     }
 
     public static NotificationResponse from(Notification notification) {
-        return new NotificationResponse(
+        NotificationResponse response = new NotificationResponse(
                 notification.getId(),
                 notification.getType(),
                 notification.getMessage(),
@@ -42,7 +43,11 @@ public class NotificationResponse {
                 notification.getCreatedAt(),
                 notification.getUpdatedAt()
         );
+        response.taskId = notification.getTaskId();
+        return response;
     }
+
+    public Long getTaskId() { return taskId; }
 
     public Long getId() {
         return id;

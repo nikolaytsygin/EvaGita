@@ -226,9 +226,13 @@ class TaskControllerIntegrationTest extends PostgresIntegrationTest {
                                   "title": "Task with updated project",
                                   "status": "TODO",
                                   "priority": "MEDIUM",
-                                  "projectId": %d
+                                  "projectId": %d,
+                                  "taskVersion": %d
                                 }
-                                """.formatted(secondProject.getId())))
+                                """.formatted(
+                                        secondProject.getId(),
+                                        task.getTaskVersion()
+                                )))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.projectId")
                         .value(secondProject.getId().intValue()));
@@ -567,9 +571,10 @@ class TaskControllerIntegrationTest extends PostgresIntegrationTest {
                                   "title": "Updated through REST",
                                   "description": "Updated description",
                                   "status": "DONE",
-                                  "priority": "HIGH"
+                                  "priority": "HIGH",
+                                  "taskVersion": %d
                                 }
-                                """))
+                                """.formatted(task.getTaskVersion())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(task.getId()))
                 .andExpect(jsonPath("$.title")
@@ -603,9 +608,10 @@ class TaskControllerIntegrationTest extends PostgresIntegrationTest {
                                   "title": "Unauthorized update",
                                   "description": "Should not be saved",
                                   "status": "DONE",
-                                  "priority": "HIGH"
+                                  "priority": "HIGH",
+                                  "taskVersion": %d
                                 }
-                                """))
+                                """.formatted(task.getTaskVersion())))
                 .andExpect(status().isNotFound());
 
         Task unchangedTask = taskRepository.findById(task.getId())
@@ -1229,4 +1235,51 @@ class TaskControllerIntegrationTest extends PostgresIntegrationTest {
         assertThat(projectRepository.existsById(foreignProjectId)).isTrue();
     }
 
+
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    void persistsTaskResourceLinksAndPreservesThemForOlderClients() throws Exception {
+        mockMvc.perform(post("/api/tasks").header("Authorization", "Bearer " + testUserToken)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"Linked task","description":"See https://example.org/guide", "status":"TODO","priority":"MEDIUM",
+                 "videoConferenceUrl":"https://meet.example.org/room?key=a%20b", "fileUrl":"https://files.example.org/doc#page=2"}
+                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.videoConferenceUrl").value("https://meet.example.org/room?key=a%20b"))
+                .andExpect(jsonPath("$.fileUrl").value("https://files.example.org/doc#page=2"));
+        taskRepository.flush(); entityManager.clear();
+        Task stored = taskRepository.findAll().getFirst();
+        Long id = stored.getId();
+        assertThat(stored.getFileUrl()).isEqualTo("https://files.example.org/doc#page=2");
+        assertThat(stored.getVideoConferenceUrl()).isEqualTo("https://meet.example.org/room?key=a%20b");
+        mockMvc.perform(get("/api/tasks/{id}", id).header("Authorization", "Bearer " + anotherUserToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/tasks/search").param("title", "Linked").header("Authorization", "Bearer " + testUserToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].fileUrl").value(stored.getFileUrl()));
+        mockMvc.perform(put("/api/tasks/{id}", id).header("Authorization", "Bearer " + testUserToken)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"Older client update","status":"TODO","priority":"MEDIUM","taskVersion":%d}
+                """.formatted(stored.getTaskVersion())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fileUrl").value("https://files.example.org/doc#page=2"));
+        taskRepository.flush(); entityManager.clear();
+        long version = taskRepository.findById(id).orElseThrow().getTaskVersion();
+        mockMvc.perform(put("/api/tasks/{id}", id).header("Authorization", "Bearer " + testUserToken)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"Cleared links","status":"TODO","priority":"MEDIUM","taskVersion":%d,"videoConferenceUrl":"","fileUrl":""}
+                """.formatted(version)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fileUrl").isEmpty())
+                .andExpect(jsonPath("$.videoConferenceUrl").isEmpty());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"javascript:alert(1)", "data:text/html,test", "https://user:pass@example.org/file", "file:///etc/passwd"})
+    void rejectsUnsafeResourceLinksBeforeCreatingTask(String url) throws Exception {
+        mockMvc.perform(post("/api/tasks").header("Authorization", "Bearer " + testUserToken)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"Unsafe link","status":"TODO","priority":"MEDIUM","fileUrl":"%s"}
+                """.formatted(url))).andExpect(status().isBadRequest());
+        assertThat(taskRepository.count()).isZero();
+    }
 }

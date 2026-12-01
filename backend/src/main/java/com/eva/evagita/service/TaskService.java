@@ -55,6 +55,9 @@ public interface TaskService {
 
     Task updateTask(Long id, Task task, User user);
 
+    Task updateTask(Long id, Task task, User user, Long expectedTaskVersion);
+    List<com.eva.evagita.dto.TaskResponse> getDashboardPreview(User user);
+
     com.eva.evagita.model.Project getProjectForUser(Long projectId, User user);
 
     void addTagToTask(Long taskId, Long tagId, User user);

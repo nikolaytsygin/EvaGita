@@ -12,10 +12,18 @@ public class TaskRequest {
     private String title;
 
     private String description;
+
+    @com.eva.evagita.validation.HttpLink
+    private String videoConferenceUrl;
+
+    @com.eva.evagita.validation.HttpLink
+    private String fileUrl;
+
     private TaskStatus status;
     private TaskPriority priority;
     private LocalDate dueDate;
     private Long projectId;
+    private Long taskVersion;
 
     public TaskRequest() {
     }
@@ -67,4 +75,18 @@ public class TaskRequest {
     public void setProjectId(Long projectId) {
         this.projectId = projectId;
     }
+
+    public Long getTaskVersion() {
+        return taskVersion;
+    }
+
+    public void setTaskVersion(Long taskVersion) {
+        this.taskVersion = taskVersion;
+    }
+
+    public String getVideoConferenceUrl() { return videoConferenceUrl; }
+    public void setVideoConferenceUrl(String value) { this.videoConferenceUrl = value; }
+
+    public String getFileUrl() { return fileUrl; }
+    public void setFileUrl(String value) { this.fileUrl = value; }
 }

@@ -7,6 +7,11 @@ import com.eva.evagita.model.User;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -57,6 +62,10 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
     @EntityGraph(attributePaths = "tags")
     Optional<Task> findByIdAndUser(Long id, User user);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Task t where t.id = :id")
+    Optional<Task> findByIdForUpdate(@Param("id") Long id);
+
     @Override
     @EntityGraph(attributePaths = {"tags", "project"})
     List<Task> findAll(
@@ -74,6 +83,16 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
             LocalDate dueDate,
             TaskStatus status
     );
+
+    @Query("""
+            select t from Task t
+            where t.user = :user and t.status <> com.eva.evagita.model.TaskStatus.DONE
+            order by case when t.dueDate is null then 1 else 0 end,
+                     t.dueDate asc, t.updatedAt desc
+            """)
+    List<Task> findDashboardPreview(@Param("user") User user,
+                                    org.springframework.data.domain.Pageable pageable);
+
 
     @EntityGraph(attributePaths = {"tags", "project"})
     List<Task> findAllByDueDateBeforeAndStatusNot(

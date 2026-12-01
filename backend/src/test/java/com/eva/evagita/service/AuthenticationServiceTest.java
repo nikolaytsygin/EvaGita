@@ -34,30 +34,24 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void shouldUpgradeLegacyPasswordAfterSuccessfulAuthentication() {
+    void shouldRejectLegacyPasswordWithoutWriting() {
         User user = new User("legacy", "legacy@example.com", "legacy-password");
         when(userRepository.findByEmailForUpdate("legacy@example.com"))
                 .thenReturn(Optional.of(user));
-        when(userRepository.save(user)).thenReturn(user);
 
         Optional<User> authenticated = authenticationService.authenticate(
                 "legacy@example.com",
                 "legacy-password"
         );
 
-        assertThat(authenticated).containsSame(user);
-        assertThat(passwordHashService.matches(
-                "legacy-password",
-                user.getPassword()
-        )).isTrue();
-        assertThat(passwordHashService.isBcryptHash(user.getPassword()))
-                .isTrue();
-        verify(userRepository).save(user);
+        assertThat(authenticated).isEmpty();
+        assertThat(user.getPassword()).isEqualTo("legacy-password");
+        verify(userRepository, never()).save(user);
     }
 
     @Test
     void shouldNotSaveWhenBcryptPasswordMatches() {
-        String hash = passwordHashService.encodeIfNeeded("password");
+        String hash = passwordHashService.encode("password");
         User user = new User("user", "user@example.com", hash);
         when(userRepository.findByEmailForUpdate("user@example.com"))
                 .thenReturn(Optional.of(user));
