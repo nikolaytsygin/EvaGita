@@ -97,3 +97,16 @@ Ready-capture завершён: **8 дополнительных PASS**,18 за�
 - Backend Maven не запускался: backend-код в этой задаче не изменялся. Полный Playwright suite повторно в этой публикации не запускался. Не заявляется pixel-perfect автоматическое сравнение с растровым макетом; фактические production screenshots сохранены для приёмки.
 
 SMTPprovider и внешнее key escrow по прежнему отложены по решению пользователя, email delivery остаётся отключённой. Автоматизация backup новой release DB не закрывалась в этой UX-публикации.
+
+
+## Layout follow-up — исправление списка и высоты заметок
+
+Source commit `497fe9a6528f8fd184aad5957db8c3dcd6f5f572`: три файла (`frontend/src/mockup-layout.css`, `frontend/src/pages/TasksPage.tsx`, `frontend/tests/mockup-fidelity.spec.ts`), +43/−23. Удалены неинтерактивные декоративные кружки, дублирующие статус. Ширина последней колонки согласована с кнопкой действий, дочерние элементы могут сжиматься; горизонтальная прокрутка списка отключена. Заголовки колонок выровнены с содержимым. Поля Daily Notes делят доступную высоту правой панели, сохраняя адаптивную компоновку и прежнюю business logic.
+
+Проверки перед публикацией: lint PASS,77 targeted tests PASS; после последнего изменения выравнивания —14 повторных tests PASS на7viewport, production build с email delivery disabled PASS. Регрессия проверяет внутренний scrollWidth/clientWidth, отсутствие выхода элементов за контейнер и отсутствие большого пустого промежутка перед действиями заметок. Полный backend/Playwright suite в этом точечном исправлении не запускался.
+
+Публикация выполнена в предыдущей сессии 20.11.2026: `evagita-frontend:layout-fix-497fe9a6528f`, image ID `sha256:cb7d66759940fe33ce02542a1df108986a9254999e1838b1dcaf4034af4d103c`. Только frontend, без pull и изменения backend/БД/Nginx. По rollout receipt прочие containers/images/restarts/OOM, networks/volumes и прежние tags сохранены. Старый image `sha256:0dc96711da8761a2a4d7717086bde8d3d62c0fb341f0cd683f765218b9734ae4` и `compose.before.json` сохранены для отката. Backup: `BACKUP_PASS /home/oolonnad/evagita-releases/first-20261120/backups/20261120T200557778338Z`; dump/list/checksums проверены, новый restore не выполнялся.
+
+Evidence: `/var/tmp/eg-layout-publish` и серверный `/home/oolonnad/evagita-releases/first-20261120/ui-layout-fix/`. Public browser smoke **12 PASS, pageErrors0**: реальные формы,1920×1080/1024×900/390×844, внутренний overflow списка и использование высоты заметок, Calendar/date filter, inline editor, logout204/cookie deletion/me401. Во время завершения отчёта 01.12.2026 просмотрены сохранённые desktop/mobile screenshots; свежий публичный GET `/login` подтверждает те же assets `/assets/index-BeHKrU8s.js` и `/assets/index-BJfBtw3R.css`. Повторный authenticated browser smoke 01.12 не запускался; сохранённый результат не выдаётся за новый прогон.
+
+`git diff --check` PASS. Посторонние пользовательские изменения сохранены; index был пуст перед записью receipt. Push не выполнялся. SMTP/escrow и прочие эксплуатационные ограничения из предыдущих разделов этим фиксированием не закрываются.
