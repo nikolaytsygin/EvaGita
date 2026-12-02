@@ -1,0 +1,2 @@
+/^no-reply@evagita\.ru$/ OK
+/.*/ REJECT 5.7.1 Sender not permitted

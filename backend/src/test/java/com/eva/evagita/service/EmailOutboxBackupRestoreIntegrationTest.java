@@ -53,9 +53,9 @@ class EmailOutboxBackupRestoreIntegrationTest {
             original.execute("REVOKE ALL ON flyway_schema_history FROM evagita_app");
             original.execute("REVOKE DELETE ON email_outbox FROM evagita_app");
             original.execute("GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO evagita_app");
-            assertThat(flyway.info().current().getVersion().toString()).isEqualTo("10");
-            assertThat(flyway.info().applied()).hasSize(10);
-            System.out.println("BATCH25 B1 PASS: Flyway migrate/info/validate V1-V10");
+            assertThat(flyway.info().current().getVersion().toString()).isEqualTo("12");
+            assertThat(flyway.info().applied()).hasSize(12);
+            System.out.println("BATCH25 B1 PASS: Flyway migrate/info/validate V1-V12");
 
             EmailOutbox encryption=new EmailOutbox(original,k1,com.eva.evagita.SyntheticEmailKeys.fingerprint(k1));
             Map<UUID,String> secrets=new HashMap<>();
@@ -100,6 +100,17 @@ class EmailOutboxBackupRestoreIntegrationTest {
                 if(status.equals("PENDING")||status.equals("PROCESSING")) expectedMessages.add("<"+id+"@evagita.ru>");
             }
             System.out.println("BATCH25 B2 PASS: 6 rows, PENDING=2 PROCESSING=1 DELIVERED=1 DEAD=1 EXPIRED=1");
+            // The current schema also preserves task access grants through backup/restore.
+            long taskOwner=original.queryForObject("SELECT id FROM users WHERE username='restore-0'",Long.class);
+            long participant=original.queryForObject("SELECT id FROM users WHERE username='restore-3'",Long.class);
+            long sharedTask=original.queryForObject("""
+                    INSERT INTO tasks(title,status,priority,user_id,created_at,updated_at)
+                    VALUES('Synthetic shared restore task','TODO','MEDIUM',?,now(),now()) RETURNING id
+                    """,Long.class,taskOwner);
+            original.update("""
+                    INSERT INTO task_invitations(id,task_id,email,invited_user_id,state,created_at,expires_at)
+                    VALUES(?,?, 'restore-3@example.invalid',?,'ACCEPTED',now(),now()+interval '7 days')
+                    """,UUID.randomUUID(),sharedTask,participant);
             String rowsBefore=rowsHash(original);
             var schemaBefore=schemaComponents(original);
             prepareScripts(source);prepareScripts(target);
@@ -146,10 +157,10 @@ class EmailOutboxBackupRestoreIntegrationTest {
                 for(var component:schemaBefore.entrySet())
                     assertThat(schemaComponents(restored).get(component.getKey())).as("schema "+component.getKey()).isEqualTo(component.getValue());
                 Flyway check=Flyway.configure().dataSource(url(target,database),target.getUsername(),databasePassword).load();
-                check.validate();assertThat(check.info().applied()).hasSize(10);
-                assertThat(check.info().current().getVersion().toString()).isEqualTo("10");
+                check.validate();assertThat(check.info().applied()).hasSize(12);
+                assertThat(check.info().current().getVersion().toString()).isEqualTo("12");
             }
-            System.out.println("BATCH25 B4 PASS: 3 empty target DB restores, full rows/history/metadata/owners/grants match, Flyway info/validate10");
+            System.out.println("BATCH25 B4 PASS: 3 empty target DB restores, full rows/history/metadata/owners/grants match, Flyway info/validate12");
             validationChecks(original,target,smtp);
             // Validate all actual backend JPA mappings against the restored DB, with no DDL.
             var entityFactory=new org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean();
@@ -306,6 +317,8 @@ class EmailOutboxBackupRestoreIntegrationTest {
         return hash(j.queryForObject("""
                 SELECT jsonb_build_object(
                   'outbox',(SELECT jsonb_agg(to_jsonb(e) ORDER BY id) FROM email_outbox e),
+                  'tasks',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM tasks t),
+                  'task_invitations',(SELECT jsonb_agg(to_jsonb(i) ORDER BY id) FROM task_invitations i),
                   'tokens',(SELECT jsonb_agg(to_jsonb(t) ORDER BY user_id) FROM email_verification_tokens t),
                   'recovery_tokens',(SELECT jsonb_agg(to_jsonb(r) ORDER BY user_id) FROM password_recovery_tokens r),
                   'users',(SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM users u),

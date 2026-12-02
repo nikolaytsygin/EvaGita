@@ -16,6 +16,11 @@ import java.util.stream.Collectors;
 public class SmartCaptchaProperties {
 
     private boolean enabled;
+    private boolean recoveryEnabled;
+
+    public boolean isRecoveryEnabled() { return recoveryEnabled; }
+    public void setRecoveryEnabled(boolean recoveryEnabled) { this.recoveryEnabled = recoveryEnabled; }
+    public boolean isVerificationEnabled() { return enabled || recoveryEnabled; }
     private String clientKey = "";
     private String serverKey = "";
     private String allowedHosts = "";

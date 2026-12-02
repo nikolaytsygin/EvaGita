@@ -43,6 +43,28 @@ public class EmailOutbox {
     @Transactional(propagation = Propagation.MANDATORY)
     public void sendRecovery(String address, String token) { enqueue("RECOVERY", address, token); }
 
+    /** Notification nonce authenticates encrypted delivery material, never grants task access. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void sendInvitation(UUID invitationId, String address) {
+        String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(random.generateSeed(32));
+        String digest = EmailVerificationRateLimiter.digest(nonce);
+        UUID id = UUID.randomUUID();
+        String encrypted = encrypt(id, address + "\n" + nonce);
+        int changed = jdbc.update("""
+                UPDATE task_invitations SET delivery_digest=?
+                WHERE id=? AND email=? AND state='PENDING' AND invited_user_id IS NOT NULL
+                  AND expires_at>clock_timestamp()
+                """, digest, invitationId, address);
+        if (changed != 1) throw new IllegalStateException("Invitation delivery unavailable");
+        int inserted = jdbc.update("""
+                INSERT INTO email_outbox(id,user_id,event_type,token_digest,encrypted_payload,expires_at)
+                SELECT ?,invited_user_id,'TASK_INVITATION',delivery_digest,?,expires_at
+                FROM task_invitations WHERE id=? AND delivery_digest=?
+                ON CONFLICT(event_type,token_digest) DO NOTHING
+                """, id, encrypted, invitationId, digest);
+        if (inserted != 1) throw new IllegalStateException("Invitation delivery unavailable");
+    }
+
     private void enqueue(String type, String address, String token) {
         UUID id = UUID.randomUUID();
         String digest = EmailVerificationRateLimiter.digest(token);

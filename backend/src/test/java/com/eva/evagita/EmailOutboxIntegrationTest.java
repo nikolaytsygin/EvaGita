@@ -314,4 +314,57 @@ class EmailOutboxIntegrationTest {
   assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE user_id=?",Integer.class,u.getId())).isEqualTo(1);
 
  }
+ @Autowired TaskSharingService sharing;
+ @Autowired com.eva.evagita.repository.TaskRepository taskRepository;
+ long invitationFixture() {
+  User owner=register(),recipient=register();
+  jdbc.update("UPDATE users SET email_verified=true WHERE id=?",recipient.getId());
+  jdbc.update("UPDATE email_outbox SET status='EXPIRED',encrypted_payload=NULL");
+  var task=new com.eva.evagita.model.Task();task.setTitle("Synthetic invitation");task.setUser(owner);
+  task=taskRepository.saveAndFlush(task);
+  sharing.invite(task.getId(),recipient.getEmail(),owner);
+  return task.getId();
+ }
+ @Test void taskInvitationIsEncryptedAndDeliveredWithoutAccessToken() throws Exception {
+  invitationFixture();
+  assertThat(jdbc.queryForObject("SELECT event_type FROM email_outbox WHERE status='PENDING'",String.class)).isEqualTo("TASK_INVITATION");
+  assertThat(jdbc.queryForObject("SELECT length(delivery_digest) FROM task_invitations",Integer.class)).isEqualTo(64);
+  try(var receiver=new EmailSmtpReadinessIntegrationTest.Receiver()) {
+   sender.setHost("127.0.0.1");sender.setPort(receiver.port());
+   assertThat(worker.processOne()).isTrue();
+   String raw=receiver.messages.poll(5,TimeUnit.SECONDS);assertThat(raw!=null).isTrue();
+   var mime=new jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(new Properties()),new java.io.ByteArrayInputStream(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   String body=mime.getContent().toString();
+   assertThat(mime.getSubject()).isEqualTo("Приглашение к задаче EvaGita");
+   assertThat(body.contains("https://evagita.ru/tasks")).isTrue();assertThat(body.contains("#")).isFalse();
+   assertThat(jdbc.queryForObject("SELECT status FROM email_outbox WHERE event_type='TASK_INVITATION'",String.class)).isEqualTo("DELIVERED");
+   assertThat(jdbc.queryForObject("SELECT encrypted_payload IS NULL FROM email_outbox WHERE event_type='TASK_INVITATION'",Boolean.class)).isTrue();
+  }
+ }
+ @Test void revokedInvitationIsScrubbedWithoutSmtp() throws Exception {
+  invitationFixture();jdbc.update("UPDATE task_invitations SET state='REVOKED'");
+  worker.processOne();assertThat(received()).isZero();
+  assertThat(jdbc.queryForObject("SELECT status FROM email_outbox WHERE event_type='TASK_INVITATION'",String.class)).isEqualTo("EXPIRED");
+  assertThat(jdbc.queryForObject("SELECT encrypted_payload IS NULL FROM email_outbox WHERE event_type='TASK_INVITATION'",Boolean.class)).isTrue();
+ }
+ @Test void invitationRetriesSameEventAndSupersededRequestsNeverSend() throws Exception {
+  long taskId=invitationFixture();
+  UUID original=jdbc.queryForObject("SELECT id FROM email_outbox WHERE event_type='TASK_INVITATION'",UUID.class);
+  try(var receiver=new EmailSmtpReadinessIntegrationTest.Receiver()) {
+   sender.setHost("127.0.0.1");sender.setPort(receiver.port());receiver.mode=451;
+   worker.processOne();
+   assertThat(jdbc.queryForObject("SELECT status FROM email_outbox WHERE id=?",String.class,original)).isEqualTo("PENDING");
+   receiver.mode=250;ready();worker.processOne();
+   assertThat(receiver.messages.poll(5,TimeUnit.SECONDS)!=null).isTrue();
+   assertThat(jdbc.queryForObject("SELECT attempts FROM email_outbox WHERE id=?",Integer.class,original)).isEqualTo(2);
+  }
+  sender.setHost(SINK.getHost());sender.setPort(SINK.getMappedPort(1025));
+  User owner=users.findById(taskRepository.findById(taskId).orElseThrow().getUser().getId()).orElseThrow();
+  String email=jdbc.queryForObject("SELECT email FROM task_invitations WHERE task_id=?",String.class,taskId);
+  sharing.invite(taskId,email,owner);sharing.invite(taskId,email,owner);
+  int before=received();while(worker.processOne()) { }
+  assertThat(received()).isEqualTo(before+1);
+  assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE event_type='TASK_INVITATION' AND status='EXPIRED'",Integer.class)).isEqualTo(1);
+ }
+
 }

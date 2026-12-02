@@ -50,6 +50,9 @@ class TaskControllerTest {
     private TaskService taskService;
 
     @MockitoBean
+    private com.eva.evagita.service.TaskSharingService taskSharingService;
+
+    @MockitoBean
     private UserRepository userRepository;
 
     @MockitoBean

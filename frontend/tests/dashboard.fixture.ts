@@ -41,7 +41,8 @@ export async function installDashboardMocks(page: Page) {
     const url = new URL(route.request().url())
     const path = url.pathname
     let body: unknown
-    if (path.endsWith('/auth/me')) body = { id: 7, username: 'Алексей', email: 'visual@example.test' }
+    if (path.startsWith('/api/task-sharing/')) body = []
+    else if (path.endsWith('/auth/me')) body = { id: 7, username: 'Алексей', email: 'visual@example.test' }
     else if (path.endsWith('/auth/csrf')) body = { token: 'visual-test-csrf-token' }
     else if (path.endsWith('/dashboard')) body = dashboardFixture
     else if (path.endsWith('/tasks') || path.endsWith('/tasks/search')) body = tasksFixture

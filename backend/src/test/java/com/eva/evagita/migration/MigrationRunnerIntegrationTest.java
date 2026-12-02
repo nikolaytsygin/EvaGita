@@ -67,14 +67,14 @@ class MigrationRunnerIntegrationTest {
             firstRun.start();
 
             assertThat(exitCode(firstRun)).isZero();
-            assertHistory(postgres, 10);
+            assertHistory(postgres, 12);
 
             try (GenericContainer<?> secondRun = migrationContainer(network, postgres, migrationImage(), "Flyway migration phase completed")) {
                 secondRun.start();
                 assertThat(exitCode(secondRun)).isZero();
             }
 
-            assertHistory(postgres, 10);
+            assertHistory(postgres, 12);
         }
     }
 
@@ -125,6 +125,8 @@ class MigrationRunnerIntegrationTest {
                 .withFileFromPath("backend/src/main/resources/db/migration/V8__password_recovery.sql", PROJECT_ROOT.resolve("backend/src/main/resources/db/migration/V8__password_recovery.sql"))
                 .withFileFromPath("backend/src/main/resources/db/migration/V9__email_outbox.sql", PROJECT_ROOT.resolve("backend/src/main/resources/db/migration/V9__email_outbox.sql"))
                 .withFileFromPath("backend/src/main/resources/db/migration/V10__task_resource_links.sql", PROJECT_ROOT.resolve("backend/src/main/resources/db/migration/V10__task_resource_links.sql"))
+                .withFileFromPath("backend/src/main/resources/db/migration/V11__task_invitations.sql", PROJECT_ROOT.resolve("backend/src/main/resources/db/migration/V11__task_invitations.sql"))
+                .withFileFromPath("backend/src/main/resources/db/migration/V12__task_invitation_email.sql", PROJECT_ROOT.resolve("backend/src/main/resources/db/migration/V12__task_invitation_email.sql"))
                 .withBuildArg("GIT_SHA", "migration-test");
     }
 

@@ -25,6 +25,11 @@ public class TaskRequest {
     private Long projectId;
     private Long taskVersion;
 
+    @jakarta.validation.constraints.Size(max=20)
+    private java.util.List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Email @jakarta.validation.constraints.Size(max=254) String> participantEmails = java.util.List.of();
+    public java.util.List<String> getParticipantEmails() { return participantEmails == null ? java.util.List.of() : participantEmails; }
+    public void setParticipantEmails(java.util.List<String> emails) { participantEmails = emails; }
+
     public TaskRequest() {
     }
 

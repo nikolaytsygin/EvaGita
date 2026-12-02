@@ -16,7 +16,7 @@ public class YandexSmartCaptchaVerifier implements SmartCaptchaVerifier {
     ) {
         this.properties = properties;
         this.httpClient = httpClient;
-        if (properties.isEnabled() && properties.getServerKey().isBlank()) {
+        if (properties.isVerificationEnabled() && properties.getServerKey().isBlank()) {
             throw new IllegalStateException(
                     "SMARTCAPTCHA_SERVER_KEY is required when SmartCaptcha is enabled"
             );
@@ -25,7 +25,7 @@ public class YandexSmartCaptchaVerifier implements SmartCaptchaVerifier {
 
     @Override
     public SmartCaptchaVerificationStatus verify(String token, String clientIp) {
-        if (!properties.isEnabled()) {
+        if (!properties.isVerificationEnabled()) {
             return SmartCaptchaVerificationStatus.VERIFIED;
         }
         if (token == null || token.isBlank()) {

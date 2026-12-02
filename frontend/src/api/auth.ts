@@ -83,9 +83,9 @@ export async function confirmEmail(token: string): Promise<void> {
   await client.post('/auth/verify-email', { token })
 }
 
-export async function requestPasswordRecovery(email: string): Promise<void> {
+export async function requestPasswordRecovery(email: string, captchaToken?: string): Promise<void> {
   await refreshCsrfToken()
-  await client.post('/auth/forgot-password', { email })
+  await client.post('/auth/forgot-password', { email, captchaToken })
 }
 
 export async function resetPassword(token: string, password: string, confirmation: string): Promise<void> {

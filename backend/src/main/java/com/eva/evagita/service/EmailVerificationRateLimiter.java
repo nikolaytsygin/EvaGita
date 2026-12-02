@@ -18,6 +18,10 @@ public class EmailVerificationRateLimiter {
     private final Map<String, Integer> counts = new HashMap<>();
     private long window;
 
+    public void acquireRecoveryCaptcha(String ip) {
+        acquire("recovery-captcha-ip:" + ip, 15);
+    }
+
     synchronized void acquire(String key, int limit) {
         long currentWindow = System.currentTimeMillis() / WINDOW_MILLIS;
         if (currentWindow != window) {

@@ -125,14 +125,23 @@ public class EmailOutboxWorker {
             SELECT EXISTS(SELECT 1 FROM email_outbox WHERE id=? AND lease_id=? AND status='PROCESSING'
               AND locked_until>clock_timestamp() AND expires_at>clock_timestamp())
             """,Boolean.class,event.id(),event.lease()))) return;
-        String table = event.type().equals("RECOVERY") ? "password_recovery_tokens" : "email_verification_tokens";
-        String eligibility = event.type().equals("RECOVERY")
-                ? "t.token_version=u.token_version AND u.email_verified AND t.target_email=u.email"
-                : "t.target_email=CASE WHEN t.changes_email THEN u.pending_email ELSE u.email END";
-        boolean valid = Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM "+table+" t JOIN users u ON u.id=t.user_id WHERE t.user_id=? AND t.digest=?"
-                + " AND t.expires_at>clock_timestamp() AND "+eligibility+")",
-                Boolean.class,event.userId(),event.digest()));
+        boolean valid;
+        if (event.type().equals("TASK_INVITATION")) {
+            valid = Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM task_invitations i JOIN users u ON u.id=i.invited_user_id
+                      WHERE i.invited_user_id=? AND i.delivery_digest=? AND i.state='PENDING'
+                        AND i.expires_at>clock_timestamp() AND u.email_verified AND lower(u.email)=i.email)
+                    """,Boolean.class,event.userId(),event.digest()));
+        } else {
+            String table = event.type().equals("RECOVERY") ? "password_recovery_tokens" : "email_verification_tokens";
+            String eligibility = event.type().equals("RECOVERY")
+                    ? "t.token_version=u.token_version AND u.email_verified AND t.target_email=u.email"
+                    : "t.target_email=CASE WHEN t.changes_email THEN u.pending_email ELSE u.email END";
+            valid = Boolean.TRUE.equals(jdbc.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM "+table+" t JOIN users u ON u.id=t.user_id WHERE t.user_id=? AND t.digest=?"
+                    + " AND t.expires_at>clock_timestamp() AND "+eligibility+")",
+                    Boolean.class,event.userId(),event.digest()));
+        }
         if (!valid) { finish(event,"EXPIRED",null,null); return; }
         long started=System.nanoTime();
         try {

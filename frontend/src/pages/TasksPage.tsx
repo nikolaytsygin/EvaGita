@@ -1,3 +1,6 @@
+import { emailDeliveryAvailable } from '../emailDelivery'
+import SharedTasks from '../components/SharedTasks'
+import TaskParticipants from '../components/TaskParticipants'
 import LinkifiedText from '../components/LinkifiedText'
 import HttpUrlInput from '../components/HttpUrlInput'
 import DateInput from '../components/DateInput'
@@ -74,6 +77,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   const [tags, setTags] = useState<Tag[]>([])
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>([])
   const [form, setForm] = useState<TaskRequest>(emptyForm)
+  const [participantInput, setParticipantInput] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTaskVersion, setEditingTaskVersion] = useState<number | null>(null)
 
@@ -201,6 +205,18 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       return
     }
 
+    const participantEmails = participantInput.split(/[,;\s]+/).filter(Boolean)
+    if (editingId === null && participantEmails.length) {
+      const emailCheck = document.createElement('input')
+      emailCheck.type = 'email'
+      if (participantEmails.length > 20 || participantEmails.some(email => {
+        emailCheck.value = email
+        return email.length > 254 || !emailCheck.checkValidity()
+      })) {
+        setError('Укажи до 20 корректных email-адресов через запятую.')
+        return
+      }
+    }
     setSaving(true)
     setError('')
     setConflictTaskId(null)
@@ -219,6 +235,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           : editingTaskVersion ?? undefined,
       }
 
+      if (editingId === null) request.participantEmails = participantEmails
       let taskId = editingId
 
       if (editingId === null) {
@@ -252,6 +269,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
       if (detailTask) setDetailOverride(await getTaskById(detailTask.id))
       setForm(emptyForm)
+      setParticipantInput('')
       setSelectedTagIds([])
       setEditingId(null)
       setEditorOpen(false)
@@ -420,10 +438,14 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         <div><h1>{dashboard ? 'Обзор' : 'Задачи'}</h1><p>Управление задачами и сроками</p></div>
         <button type="button" className="primary-action" onClick={() => {
           handleReset()
+          setParticipantInput('')
           setEditorDirty(false)
           setEditorOpen(true)
         }}>+ Новая задача</button>
       </header>)}
+
+      {currentDetail && <TaskParticipants taskId={currentDetail.id} />}
+      {!dashboard && !detailTask && <SharedTasks />}
 
       <dialog ref={dialog} className="task-form-section workspace-card task-editor" aria-labelledby={dialogTitle}
         onKeyDown={(event) => {
@@ -554,6 +576,8 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
               <small>Необязательно. Доступ к файлу настраивается в самом хранилище.</small></span>
           </label>
 
+          {editingId === null && <label className="task-link-field">Участники<span><input type="text" aria-label="Email участников" placeholder="friend@example.com, colleague@example.com" value={participantInput} onChange={event => setParticipantInput(event.target.value)} /><small>До 20 адресов через запятую. Подтверждённые пользователи смогут принять приглашение в разделе «Задачи». {emailDeliveryAvailable ? 'Почтовое уведомление отправляется через очередь.' : 'Почтовая отправка пока не подключена.'}</small></span></label>}
+          {editingId !== null && <p className="task-participant-hint">Участниками можно управлять в карточке задачи.</p>}
           <fieldset>
             <legend>Теги</legend>
 

@@ -26,6 +26,7 @@ export interface Task {
 }
 
 export interface TaskRequest {
+  participantEmails?: string[]
   title: string
   videoConferenceUrl?: string | null
   fileUrl?: string | null

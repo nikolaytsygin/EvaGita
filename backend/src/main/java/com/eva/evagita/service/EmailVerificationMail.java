@@ -40,11 +40,15 @@ public class EmailVerificationMail {
     }
 
     public void deliver(String type, String email, String token, java.util.UUID eventId) {
-        boolean recovery = "RECOVERY".equals(type);
-        sendLink(email, recovery ? "/reset-password" : "/verify-email", token,
-                recovery ? "Восстановление доступа к EvaGita" : "Подтверждение адреса EvaGita",
-                recovery ? "Ссылка для смены пароля действует 30 минут: " : "Откройте ссылку и подтвердите адрес: ",
-                eventId);
+        switch (type) {
+            case "TASK_INVITATION" -> sendLink(email, "/tasks", null, "Приглашение к задаче EvaGita",
+                    "Вас пригласили к задаче в EvaGita. Войдите в свой подтверждённый аккаунт и откройте раздел «Со мной поделились», чтобы принять или отклонить приглашение: ", eventId);
+            case "RECOVERY" -> sendLink(email, "/reset-password", token, "Восстановление доступа к EvaGita",
+                    "Ссылка для смены пароля действует 30 минут: ", eventId);
+            case "VERIFICATION" -> sendLink(email, "/verify-email", token, "Подтверждение адреса EvaGita",
+                    "Откройте ссылку и подтвердите адрес: ", eventId);
+            default -> throw new IllegalArgumentException("Unsupported email type");
+        }
     }
 
     private void sendLink(String email, String path, String token, String subject, String text, java.util.UUID eventId) {
@@ -68,7 +72,7 @@ public class EmailVerificationMail {
             helper.setFrom(from, displayName);
             helper.setTo(email);
             helper.setSubject(subject);
-            helper.setText(text + base.resolve(path) + "#" + token);
+            helper.setText(text + base.resolve(path) + (token == null ? "" : "#" + token));
             sender.send(message);
         } catch (jakarta.mail.MessagingException | java.io.UnsupportedEncodingException failure) {
             throw new IllegalStateException("Email verification transport unavailable");

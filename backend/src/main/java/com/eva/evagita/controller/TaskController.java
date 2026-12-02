@@ -25,13 +25,17 @@ import java.util.List;
 public class TaskController {
 
     private final TaskService taskService;
+
+    private final com.eva.evagita.service.TaskSharingService taskSharingService;
     private final UserRepository userRepository;
 
     public TaskController(
             TaskService taskService,
-            UserRepository userRepository
+            UserRepository userRepository,
+            com.eva.evagita.service.TaskSharingService taskSharingService
     ) {
         this.taskService = taskService;
+        this.taskSharingService = taskSharingService;
         this.userRepository = userRepository;
     }
 
@@ -146,7 +150,7 @@ public class TaskController {
         Task task = toEntity(request, currentUser);
         task.setUser(currentUser);
 
-        return toResponse(taskService.createTask(task));
+        return toResponse(request.getParticipantEmails().isEmpty() ? taskService.createTask(task) : taskSharingService.create(task, request));
     }
 
     @PutMapping("/{id}")

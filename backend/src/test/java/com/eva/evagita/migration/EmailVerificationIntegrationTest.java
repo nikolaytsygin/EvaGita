@@ -64,6 +64,38 @@ class EmailVerificationIntegrationTest extends FlywayPostgresTestConfiguration {
     @Autowired WebApplicationContext web;
     @MockitoBean com.eva.evagita.service.EmailOutbox mail;
 
+    @Autowired private com.eva.evagita.security.SmartCaptchaProperties captchaProperties;
+    @MockitoBean private com.eva.evagita.security.SmartCaptchaVerifier captchaVerifier;
+
+    @Test
+    void recoveryCaptchaGuardsAdmissionAndPreservesCsrf() throws Exception {
+        var account = createAccount();
+        account.setEmailVerified(true);
+        users.saveAndFlush(account);
+        var mvc = MockMvcBuilders.webAppContextSetup(web).apply(springSecurity()).build();
+        long before = jdbc.queryForObject("SELECT count(*) FROM email_outbox", Long.class);
+        boolean previous = captchaProperties.isRecoveryEnabled();
+        captchaProperties.setRecoveryEnabled(true);
+        String body = "{\"email\":\"" + account.getEmail() + "\",\"captchaToken\":\"fixture-token\"}";
+        try {
+            mvc.perform(post("/api/auth/forgot-password").contentType("application/json").content(body)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/auth/forgot-password").with(csrf()).contentType("application/json").content("{\"email\":\""+account.getEmail()+"\"}")).andExpect(status().is(428));
+            when(captchaVerifier.verify(eq("fixture-token"), anyString())).thenReturn(com.eva.evagita.security.SmartCaptchaVerificationStatus.REJECTED);
+            mvc.perform(post("/api/auth/forgot-password").with(csrf()).contentType("application/json").content(body)).andExpect(status().isBadRequest());
+            when(captchaVerifier.verify(eq("fixture-token"), anyString())).thenReturn(com.eva.evagita.security.SmartCaptchaVerificationStatus.UNAVAILABLE);
+            mvc.perform(post("/api/auth/forgot-password").with(csrf()).contentType("application/json").content(body)).andExpect(status().isServiceUnavailable());
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox", Long.class)).isEqualTo(before);
+            verify(mail, never()).sendRecovery(anyString(), anyString());
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM password_recovery_tokens WHERE user_id = ?", Long.class, account.getId())).isZero();
+            when(captchaVerifier.verify(eq("fixture-token"), anyString())).thenReturn(com.eva.evagita.security.SmartCaptchaVerificationStatus.VERIFIED);
+            mvc.perform(post("/api/auth/forgot-password").with(csrf()).contentType("application/json").content(body)).andExpect(status().isAccepted());
+            verify(mail).sendRecovery(eq(account.getEmail()), anyString());
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM password_recovery_tokens WHERE user_id = ?", Long.class, account.getId())).isEqualTo(1L);
+        } finally {
+            captchaProperties.setRecoveryEnabled(previous);
+        }
+    }
+
     @Test
     void unverifiedUserCanLogInAndVerifyOnlyOnce() {
         User user = createAccount();

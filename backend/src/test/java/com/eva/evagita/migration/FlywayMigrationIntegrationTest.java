@@ -334,6 +334,27 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     }
 
     static {
+        EXPECTED_TABLES.add("task_invitations");
+        EXPECTED_PRIMARY_KEYS.add("task_invitations_pkey");
+        EXPECTED_FOREIGN_KEYS.addAll(Set.of("task_invitations_task_id_fkey", "task_invitations_invited_user_id_fkey"));
+        EXPECTED_UNIQUES.addAll(Set.of("task_invitation_email","task_invitation_delivery_digest_key"));
+        EXPECTED_CHECKS.addAll(Set.of("task_invitations_state_check", "task_invitation_expiry", "task_invitation_delivery_digest_check"));
+        EXPECTED_INDEXES.addAll(Set.of("task_invitations_pkey", "task_invitation_email", "task_invitation_delivery_digest_key", "ix_task_invitations_recipient"));
+        EXPECTED_COLUMNS.put("task_invitations",Map.of(
+            "id",requiredColumn("uuid"),"task_id",requiredColumn("bigint"),"email",requiredColumn("character varying(254)"),
+            "invited_user_id",nullableColumn("bigint"),"state",requiredColumn("character varying(16)"),
+            "delivery_digest",nullableColumn("character varying(64)"),
+            "created_at",requiredColumn("timestamp with time zone"),"expires_at",requiredColumn("timestamp with time zone")));
+        EXPECTED_FOREIGN_KEY_DEFINITIONS.addAll(Set.of(
+            new ForeignKeyDefinition("task_invitations_task_id_fkey","task_invitations","task_id","tasks","id","NO ACTION","CASCADE"),
+            new ForeignKeyDefinition("task_invitations_invited_user_id_fkey","task_invitations","invited_user_id","users","id","NO ACTION","CASCADE")));
+        EXPECTED_INDEX_DEFINITIONS.addAll(Set.of(
+            new IndexDefinition("task_invitations_pkey","task_invitations",true,true,List.of("id")),
+            new IndexDefinition("task_invitation_email","task_invitations",true,false,List.of("task_id","email")),
+            new IndexDefinition("task_invitation_delivery_digest_key","task_invitations",true,false,List.of("delivery_digest")),
+            new IndexDefinition("ix_task_invitations_recipient","task_invitations",false,false,List.of("invited_user_id","state"))));
+        EXPECTED_CHECKS_BY_NAME.put("task_invitations_state_check",new CheckExpectation("task_invitations_state_check","task_invitations","state",Set.of("PENDING","ACCEPTED","DECLINED","REVOKED")));
+
         EXPECTED_TABLES.add("email_outbox");
         EXPECTED_FOREIGN_KEYS.add("email_outbox_user_id_fkey");
         EXPECTED_PRIMARY_KEYS.add("email_outbox_pkey");
@@ -370,7 +391,7 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
         EXPECTED_CHECKS_BY_NAME.put("email_outbox_status_check",new CheckExpectation(
                 "email_outbox_status_check","email_outbox","status",Set.of("PENDING","PROCESSING","DELIVERED","DEAD","EXPIRED")));
         EXPECTED_CHECKS_BY_NAME.put("email_outbox_event_type_check",new CheckExpectation(
-                "email_outbox_event_type_check","email_outbox","event_type",Set.of("VERIFICATION","RECOVERY")));
+                "email_outbox_event_type_check","email_outbox","event_type",Set.of("VERIFICATION","RECOVERY","TASK_INVITATION")));
     }
 
     @Autowired
@@ -382,8 +403,8 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     @Test
     void migratesV1AndValidatesTheCompleteSchema() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("10");
-        assertThat(flyway.info().current().getDescription()).isEqualTo("task resource links");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("12");
+        assertThat(flyway.info().current().getDescription()).isEqualTo("task invitation email");
 
         Set<String> tables = jdbcTemplate.queryForList(
                 """
@@ -422,7 +443,7 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 Integer.class
         )).isZero();
 
-        assertThat(flyway.info().applied()).hasSize(10);
+        assertThat(flyway.info().applied()).hasSize(12);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history "
                         + "WHERE version = '1' AND success = true",
@@ -772,8 +793,8 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 .allMatch(index -> index.unique()
                                 || index.name().equals("ix_outbox_pending")
                                 || index.name().equals("ix_outbox_lease")
-                                || Set.of("ix_email_outbox_ready","ix_email_outbox_lease","ix_email_outbox_expiry").contains(index.name()),
-                        "non-unique indexes are allowed only for outbox dispatcher scans");
+                                || Set.of("ix_email_outbox_ready","ix_email_outbox_lease","ix_email_outbox_expiry","ix_task_invitations_recipient").contains(index.name()),
+                        "non-unique indexes are allowed only for outbox dispatcher and task invitation scans");
     }
 
     private static ExpectedColumn requiredColumn(String dataType) {

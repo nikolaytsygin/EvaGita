@@ -20,7 +20,8 @@ class TaskResourceMigrationTest {
                 statement.executeUpdate("INSERT INTO users (created_at,email,password,username) VALUES (now(),'migration@example.invalid','synthetic','migration')");
                 statement.executeUpdate("INSERT INTO tasks (title,description,status,priority,user_id,created_at,updated_at) VALUES ('Existing task','Keep this text','TODO','MEDIUM',1,now(),now())");
             }
-            Flyway current = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()).load();
+            // This regression checks the historical V9 → V10 upgrade, independently of newer migrations.
+            Flyway current = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()).target("10").load();
             current.migrate(); current.validate(); current.migrate();
             assertThat(current.info().applied()).hasSize(10);
             assertThat(Arrays.stream(current.info().applied()).limit(9).map(info -> info.getChecksum()).toList()).isEqualTo(checksums);

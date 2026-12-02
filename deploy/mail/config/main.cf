@@ -1,0 +1,30 @@
+compatibility_level = 3.10
+myhostname = mail.evagita.ru
+mydomain = evagita.ru
+myorigin = $mydomain
+mydestination = $myhostname, localhost
+relayhost =
+relay_domains =
+inet_protocols = ipv4
+inet_interfaces = 127.0.0.1, 172.31.42.1
+mynetworks = 172.31.42.4/32
+smtpd_client_restrictions = permit_mynetworks, reject
+smtpd_relay_restrictions = permit_mynetworks, reject
+smtpd_delay_reject = yes
+smtpd_helo_required = yes
+smtpd_sender_restrictions = check_sender_access regexp:/etc/postfix/evagita-senders.regexp, reject
+disable_vrfy_command = yes
+authorized_submit_users = root
+smtpd_sasl_auth_enable = no
+smtpd_tls_security_level = encrypt
+smtpd_tls_cert_file = /etc/letsencrypt/live/mail.evagita.ru/fullchain.pem
+smtpd_tls_key_file = /etc/letsencrypt/live/mail.evagita.ru/privkey.pem
+smtpd_tls_mandatory_protocols = >=TLSv1.2
+smtp_tls_security_level = encrypt
+smtp_tls_mandatory_protocols = >=TLSv1.2
+smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt
+smtp_helo_name = $myhostname
+smtpd_milters = inet:127.0.0.1:8891
+non_smtpd_milters = inet:127.0.0.1:8891
+milter_protocol = 6
+milter_default_action = tempfail
