@@ -40,14 +40,14 @@ test('metadata failure is unknown rather than personal, and can be retried', asy
   await expect(card.getByText('Приглашение', { exact: true })).toBeVisible()
 })
 
-test('new-task link and week date use existing editor and date filters', async ({ page }) => {
+test('new-task link and sidebar calendar use existing editor and date filters', async ({ page }) => {
   await page.goto('/dashboard')
   await page.getByRole('link', { name: 'Добавить задачу на сегодня' }).click()
   const editor = page.getByRole('dialog', { name: 'Создать задачу' })
   await expect(editor.getByLabel('Срок выполнения', { exact: true })).toHaveValue('2026-11-07')
   await page.keyboard.press('Escape')
   await page.goto('/dashboard')
-  await page.getByRole('link', { name: 'Задачи на 8 ноября', exact: true }).click()
+  await page.getByRole('gridcell', { name: /^2026-11-08,/ }).click()
   await expect(page).toHaveURL(/dueDateFrom=2026-11-08&dueDateTo=2026-11-08/)
 })
 
@@ -110,10 +110,10 @@ test('version conflict keeps the dialog and never pretends move succeeded', asyn
   await expect(page.locator('.week-notice')).toHaveCount(0)
 })
 
-test('week navigation handles month and year boundaries using server date', async ({ page }) => {
+test('tomorrow create action handles year boundaries using server date', async ({ page }) => {
   await page.route('**/api/dashboard', route => route.fulfill({ json: { ...dashboardFixture, businessDate: '2026-12-31' } }))
   await page.goto('/dashboard')
-  await expect(page.getByRole('link', { name: 'Задачи на 1 января', exact: true })).toHaveAttribute('href', '/tasks?dueDateFrom=2027-01-01&dueDateTo=2027-01-01')
+  await expect(page.locator('.week-lane--tomorrow .week-lane-add')).toHaveAttribute('href', '/tasks?dueDateFrom=2027-01-01&dueDateTo=2027-01-01&create=1')
 })
 
 for (const theme of ['dark', 'light']) {

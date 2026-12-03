@@ -89,8 +89,6 @@ export default function DashboardPage() {
   if (!data) return <main className="workspace-page week-page" aria-busy="true"><h1>Рабочий день</h1><p role="status">Собираем ваш рабочий день…</p></main>
   const date = data.businessDate
   const tomorrow = shiftDate(date, 1)
-  const weekday = new Date(date + 'T12:00:00Z').getUTCDay()
-  const monday = shiftDate(date, -(weekday === 0 ? 6 : weekday - 1))
   const open = tasks.filter(task => task.status !== 'DONE').sort((a, b) => {
     const rank = { HIGH: 0, MEDIUM: 1, LOW: 2 }
     return (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || rank[a.priority] - rank[b.priority] || a.id - b.id
@@ -104,10 +102,6 @@ export default function DashboardPage() {
   ]
   return <main className="workspace-page week-page">
     <header className="week-heading"><div><h1><time dateTime={date}>{format(date, { day: 'numeric', month: 'long' })}</time></h1><p>{format(date, { weekday: 'long' })}, {date.slice(0, 4)}</p></div><Link className="button-link primary-action" to="/tasks?create=1">+ Новая задача</Link></header>
-    <nav className="week-strip" aria-label="Дни текущей недели">{Array.from({ length: 7 }, (_, index) => {
-      const day = shiftDate(monday, index)
-      return <Link key={day} to={`/tasks?dueDateFrom=${day}&dueDateTo=${day}`} aria-current={day === date ? 'date' : undefined} aria-label={`Задачи на ${format(day, { day: 'numeric', month: 'long' })}`}><span>{format(day, { weekday: 'short' })}</span><b>{format(day, { day: 'numeric' })}</b></Link>
-    })}</nav>
     <div className="week-deadline-legend" aria-label="Цвета сроков задач"><span><i className="week-legend-urgent" aria-hidden="true" />Сегодня и просроченные</span><span><i className="week-legend-soon" aria-hidden="true" />Завтра и послезавтра</span><span><i className="week-legend-later" aria-hidden="true" />Через 3 дня и позднее</span><span><i className="week-legend-neutral" aria-hidden="true" />Без срока</span></div>
     {notice && <p className="week-notice" role="status">{notice}</p>}
     {moveError && !moveTask && <div className="week-error" role="alert">{moveError}<button onClick={() => { setMoveError(''); setRetry(value => value + 1) }}>Обновить доску</button></div>}
