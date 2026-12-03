@@ -1,93 +1,127 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { isAxiosError } from 'axios'
 import { getDashboard } from '../api/dashboard'
-import { getTasks, taskCalendarChanged } from '../api/tasks'
+import { getTasks, taskCalendarChanged, updateTask } from '../api/tasks'
 import { getProjects } from '../api/projects'
 import type { Project } from '../types/project'
 import type { Dashboard } from '../types/dashboard'
 import type { Task } from '../types/task'
+import WeekTaskCard from '../components/WeekTaskCard'
+import DateInput from '../components/DateInput'
 import './overview.css'
 
-type Preview = Dashboard['taskPreview'][number]
-const status = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Выполнено' }
-function dateLabel(date: string) {
-  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'))
+function shiftDate(date: string, days: number) {
+  const value = new Date(date + 'T12:00:00Z')
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
 }
-function TaskLink({ task, date, projectName }: { task: Preview; date?: string; projectName?: string }) {
-  return <Link className={`overview-task${date ? ' overview-task--deadline' : ''}${task.status === 'DONE' ? ' overview-task--done' : ''}`} to={`/tasks/${task.id}`}>
-    {!date && <span className="overview-task-marker" aria-hidden="true">{task.status === 'DONE' ? '✓' : ''}</span>}
-    <span className="overview-task-copy">
-      {date && <small className={date.startsWith('Просрочено') ? 'overview-deadline-date is-overdue' : 'overview-deadline-date'}>{date}</small>}
-      <strong title={task.title}>{task.title}</strong>
-      <span className="overview-task-meta"><span className={`overview-task-status overview-task-status--${task.status.toLowerCase()}`}>{status[task.status]}</span>
-        {!date && task.status !== 'DONE' && <i className={`overview-priority overview-priority--${task.priority.toLowerCase()}`} aria-label={task.priority === 'HIGH' ? 'Высокий приоритет' : task.priority === 'MEDIUM' ? 'Средний приоритет' : 'Низкий приоритет'} />}
-        {projectName && <small>{projectName}</small>}
-      </span>
-    </span>
-  </Link>
+function format(date: string, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat('ru-RU', { ...options, timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'))
 }
-
 export default function DashboardPage() {
   const [projects, setProjects] = useState<Project[]>([])
   const [data, setData] = useState<Dashboard | null>(null)
-  const [today, setToday] = useState<Task[]>([])
+  const [tasks, setTasks] = useState<Task[]>([])
   const [error, setError] = useState(false)
-  const [todayError, setTodayError] = useState(false)
-  const [todayLoading, setTodayLoading] = useState(true)
+  const [tasksError, setTasksError] = useState(false)
+  const [tasksLoading, setTasksLoading] = useState(true)
   const [retry, setRetry] = useState(0)
-
+  const [draggedId, setDraggedId] = useState<number | null>(null)
+  const [dropTarget, setDropTarget] = useState('')
+  const [moving, setMoving] = useState(false)
+  const [moveError, setMoveError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [moveTask, setMoveTask] = useState<Task | null>(null)
+  const [moveDate, setMoveDate] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const moveTrigger = useRef<HTMLElement | null>(null)
+  const generation = useRef(0)
+  const mutation = useRef(false)
   useEffect(() => {
     let active = true
     async function load() {
-      setError(false)
-      setTodayError(false)
-      setTodayLoading(true)
-      void getProjects().then(rows => { if (active) setProjects(rows) }).catch(() => { /* Optional project labels do not block the daily plan. */ })
+      const current = ++generation.current
+      setError(false); setTasksError(false); setTasksLoading(true)
+      void getProjects().then(rows => { if (active && current === generation.current) setProjects(rows) }).catch(() => { /* Labels are optional; task loading stays independent. */ })
       try {
         const summary = await getDashboard()
-        if (!active) return
+        if (!active || current !== generation.current) return
         setData(summary)
         try {
-          const tasks = await getTasks({ dueDateFrom: summary.businessDate, dueDateTo: summary.businessDate })
-          if (active) setToday(tasks.filter(task => task.dueDate === summary.businessDate))
-        } catch { if (active) setTodayError(true) }
-        finally { if (active) setTodayLoading(false) }
-      } catch { if (active) setError(true) }
+          const rows = await getTasks()
+          if (active && current === generation.current) setTasks(rows)
+        } catch { if (active && current === generation.current) setTasksError(true) }
+        finally { if (active && current === generation.current) setTasksLoading(false) }
+      } catch { if (active && current === generation.current) setError(true) }
     }
     void load()
     const refresh = () => { void load() }
     window.addEventListener(taskCalendarChanged, refresh)
     return () => { active = false; window.removeEventListener(taskCalendarChanged, refresh) }
   }, [retry])
+  useEffect(() => {
+    if (moveTask && dialog.current && !dialog.current.open) dialog.current.showModal()
+  }, [moveTask])
 
-  if (error) return <main className="workspace-page overview-page"><h1>Рабочий день</h1><p role="alert">Не удалось загрузить обзор.</p><button onClick={() => setRetry(value => value + 1)}>Повторить загрузку</button></main>
-  if (!data) return <main className="workspace-page overview-page" aria-busy="true"><h1>Рабочий день</h1><p role="status">Собираем ваш рабочий день…</p></main>
-
-  const complete = data.totalTasks ? Math.round(data.doneTasks / data.totalTasks * 100) : 0
-  const openToday = today.filter(task => task.status !== 'DONE').sort((a, b) => {
+  function openMove(task: Task, date?: string) {
+    moveTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setMoveError(''); setMoveDate(date ?? task.dueDate ?? ''); setMoveTask(task)
+  }
+  async function move(task: Task, dueDate: string | null) {
+    if (mutation.current || task.dueDate === dueDate) return
+    mutation.current = true; setMoving(true); setMoveError(''); setNotice('')
+    try {
+      await updateTask(task.id, { title: task.title, description: task.description ?? '', status: task.status, priority: task.priority, projectId: task.projectId, dueDate, videoConferenceUrl: task.videoConferenceUrl, fileUrl: task.fileUrl, taskVersion: task.taskVersion })
+      setNotice(`Срок задачи «${task.title}» изменён.`)
+      dialog.current?.close(); setMoveTask(null)
+    } catch (failure) {
+      setMoveError(isAxiosError(failure) && failure.response?.status === 409 ? 'Задача уже изменена. Обновите доску перед повторным переносом.' : 'Не удалось перенести задачу. Срок не подтверждён сервером.')
+    } finally { mutation.current = false; setMoving(false) }
+  }
+  function submitMove(event: FormEvent) {
+    event.preventDefault()
+    if (!moveTask) return
+    if (moveTask.dueDate === (moveDate || null)) { dialog.current?.close(); return }
+    void move(moveTask, moveDate || null)
+  }
+  if (error) return <main className="workspace-page week-page"><h1>Рабочий день</h1><p role="alert">Не удалось загрузить обзор.</p><button onClick={() => setRetry(value => value + 1)}>Повторить загрузку</button></main>
+  if (!data) return <main className="workspace-page week-page" aria-busy="true"><h1>Рабочий день</h1><p role="status">Собираем ваш рабочий день…</p></main>
+  const date = data.businessDate
+  const tomorrow = shiftDate(date, 1)
+  const weekday = new Date(date + 'T12:00:00Z').getUTCDay()
+  const monday = shiftDate(date, -(weekday === 0 ? 6 : weekday - 1))
+  const open = tasks.filter(task => task.status !== 'DONE').sort((a, b) => {
     const rank = { HIGH: 0, MEDIUM: 1, LOW: 2 }
-    return rank[a.priority] - rank[b.priority] || a.id - b.id
+    return (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || rank[a.priority] - rank[b.priority] || a.id - b.id
   })
-  const deadlines = data.taskPreview.filter(task => task.status !== 'DONE' && task.dueDate && task.dueDate !== data.businessDate).slice(0, 3)
-  const todayUrl = `/tasks?dueDateFrom=${data.businessDate}&dueDateTo=${data.businessDate}`
-
-  const fullDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(data.businessDate + 'T12:00:00Z')).replace(/ г\.$/, '')
-  const weekday = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'UTC' }).format(new Date(data.businessDate + 'T12:00:00Z'))
-  const completedToday = today.filter(task => task.status === 'DONE')
-  const addTodayUrl = `${todayUrl}&create=1`
-
-  return <main className="workspace-page overview-page">
-    <header className="overview-heading"><div><h1><time dateTime={data.businessDate}>{fullDate}</time></h1><p className="overview-weekday">{weekday}</p></div><Link className="button-link primary-action" to="/tasks?create=1">+ Новая задача</Link></header>
-    <section className="overview-metrics" aria-label="Сводка задач">
-      {[['На сегодня', todayError || todayLoading ? '—' : openToday.length, 'teal'], ['В работе', data.inProgressTasks, 'blue'], ['Открыто', Math.max(0, data.totalTasks - data.doneTasks), 'neutral'], ['Просрочено', data.overdueTasks, 'amber']].map(([label, count, color]) => <div className={`overview-metric overview-metric--${color}`} key={label}><span>{label}</span><strong>{count}</strong><i aria-hidden="true" /></div>)}
-    </section>
-    <section className="overview-progress" aria-label="Прогресс задач"><span>Завершено <b>{data.doneTasks} из {data.totalTasks}</b></span><div className="overview-progress-track" role="progressbar" aria-label="Доля завершённых задач" aria-valuenow={complete} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${complete}%` }} /></div><strong>{complete}%</strong></section>
-    <div className="overview-sections">
-      <section className="overview-card" aria-labelledby="today-heading"><div className="overview-card-heading"><h2 id="today-heading">Задачи на сегодня {!todayLoading && !todayError && <span className="overview-count" aria-label={`Открытых задач: ${openToday.length}`}>{openToday.length}</span>}</h2><Link to={todayUrl}>Все задачи</Link></div>
-        {todayLoading ? <p role="status">Загружаем план на сегодня…</p> : todayError ? <div className="overview-empty"><p role="alert">Не удалось загрузить задачи на сегодня.</p><button onClick={() => setRetry(value => value + 1)}>Повторить</button></div> : today.length ? <div className="overview-focus-list">{!openToday.length && <p role="status">План на сегодня выполнен.</p>}{openToday.slice(0, 3).map(task => <TaskLink key={task.id} task={task} projectName={projects.find(project => project.id === task.projectId)?.name} />)}{completedToday.slice(0, 1).map(task => <TaskLink key={task.id} task={task} />)}{openToday.length > 3 && <Link className="overview-more" to={todayUrl}>Ещё {openToday.length - 3} — в задачах</Link>}</div> : <div className="overview-empty"><h3>На сегодня задач нет</h3><p>Добавьте задачу со сроком на эту дату.</p></div>}
-        <Link className="overview-card-footer" to={addTodayUrl}>Добавить задачу на сегодня</Link>
-      </section>
-      <section className="overview-card overview-deadlines" aria-labelledby="deadlines-heading"><div className="overview-card-heading"><h2 id="deadlines-heading">Ближайшие сроки</h2></div>{deadlines.length ? deadlines.map(task => <TaskLink key={task.id} task={task} date={`${task.dueDate! < data.businessDate ? 'Просрочено: ' : ''}${dateLabel(task.dueDate!)}`} />) : <div className="overview-empty"><p>В ближайших задачах нет других сроков.</p></div>}<Link className="overview-card-footer" to="/tasks">Открыть задачи</Link></section>
-    </div>
+  const todayCount = open.filter(task => task.dueDate === date).length
+  const overdue = open.filter(task => task.dueDate && task.dueDate < date).length
+  const columns = [
+    { id: 'today', title: 'Сегодня', caption: overdue ? `В том числе просроченных: ${overdue}` : format(date, { weekday: 'long' }), number: format(date, { day: 'numeric' }), date, rows: open.filter(task => task.dueDate && task.dueDate <= date) },
+    { id: 'tomorrow', title: 'Завтра', caption: format(tomorrow, { weekday: 'long' }), number: format(tomorrow, { day: 'numeric' }), date: tomorrow, rows: open.filter(task => task.dueDate === tomorrow) },
+    { id: 'later', title: 'Позже', caption: 'Следующие дни и без срока', number: '', date: '', rows: open.filter(task => !task.dueDate || task.dueDate > tomorrow) },
+  ]
+  return <main className="workspace-page week-page">
+    <header className="week-heading"><div><h1><time dateTime={date}>{format(date, { day: 'numeric', month: 'long' })}</time></h1><p>{format(date, { weekday: 'long' })}, {date.slice(0, 4)}</p></div><Link className="button-link primary-action" to="/tasks?create=1">+ Новая задача</Link></header>
+    <nav className="week-strip" aria-label="Дни текущей недели">{Array.from({ length: 7 }, (_, index) => {
+      const day = shiftDate(monday, index)
+      return <Link key={day} to={`/tasks?dueDateFrom=${day}&dueDateTo=${day}`} aria-current={day === date ? 'date' : undefined} aria-label={`Задачи на ${format(day, { day: 'numeric', month: 'long' })}`}><span>{format(day, { weekday: 'short' })}</span><b>{format(day, { day: 'numeric' })}</b></Link>
+    })}</nav>
+    {notice && <p className="week-notice" role="status">{notice}</p>}
+    {moveError && !moveTask && <div className="week-error" role="alert">{moveError}<button onClick={() => { setMoveError(''); setRetry(value => value + 1) }}>Обновить доску</button></div>}
+    {tasksLoading ? <p role="status">Загружаем задачи…</p> : tasksError ? <div className="week-error"><p role="alert">Не удалось загрузить задачи.</p><button onClick={() => setRetry(value => value + 1)}>Повторить</button></div> : <div className="week-board" aria-label="План задач по дням">{columns.map(column => <section key={column.id} className={`week-lane week-lane--${column.id}${dropTarget === column.id ? ' is-drop-target' : ''}`} aria-labelledby={`week-${column.id}`}
+      onDragOver={event => { if (draggedId !== null && !moving) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDropTarget(column.id) } }}
+      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget('') }}
+      onDrop={event => { event.preventDefault(); setDropTarget(''); const id = Number(event.dataTransfer.getData('application/x-evagita-task')); const task = open.find(row => row.id === id && row.id === draggedId); setDraggedId(null); if (!task || moving) return; if (column.date) void move(task, column.date); else openMove(task, task.dueDate && task.dueDate > tomorrow ? task.dueDate : shiftDate(date, 2)) }}>
+      <div className="week-lane-head"><div><h2 id={`week-${column.id}`}>{column.title} <small>{column.rows.length}</small></h2><p>{column.caption}</p></div><b aria-hidden="true">{column.number || '…'}</b></div>
+      <div className="week-lane-list" tabIndex={0} aria-label={`Задачи: ${column.title}`}>{column.rows.length ? column.rows.map(task => <WeekTaskCard key={task.id} task={task} projectName={projects.find(project => project.id === task.projectId)?.name} businessDate={date} metadataRevision={retry} busy={moving} onMove={task => openMove(task)} onDrag={setDraggedId} />) : <p className="week-lane-empty">{column.id === 'today' ? 'На сегодня задач нет' : column.id === 'tomorrow' ? 'Завтра пока свободно' : 'Других открытых задач нет'}</p>}</div>
+      <Link className="week-lane-add" to={column.date ? `/tasks?dueDateFrom=${column.date}&dueDateTo=${column.date}&create=1` : '/tasks?create=1'}>{column.id === 'today' ? 'Добавить задачу на сегодня' : '+ Добавить задачу'}</Link>
+    </section>)}</div>}
+    <section className="week-metrics" aria-label="Сводка задач">{[['На сегодня', tasksError || tasksLoading ? '—' : todayCount], ['В работе', data.inProgressTasks], ['Открыто', Math.max(0, data.totalTasks - data.doneTasks)], ['Просрочено', data.overdueTasks]].map(([label, count]) => <div key={label}><span>{label}</span><strong>{count}</strong></div>)}</section>
+    <div className="week-footer"><span>Ваши задачи · Общая — есть участники</span><Link to="/tasks">Все задачи и приглашения</Link></div>
+    <dialog ref={dialog} className="week-move-dialog" aria-labelledby="week-move-title" onCancel={event => { if (moving) event.preventDefault() }} onClose={() => { setMoveTask(null); moveTrigger.current?.focus() }}>
+      <h2 id="week-move-title">Перенести задачу</h2><p>{moveTask?.title}</p><form onSubmit={submitMove}><label>Новый срок<DateInput label="Новый срок" value={moveDate} onChange={setMoveDate} /></label>{moveError && <div><p role="alert">{moveError}</p><button type="button" disabled={moving} onClick={() => { dialog.current?.close(); setMoveError(''); setRetry(value => value + 1) }}>Обновить доску</button></div>}<div><button type="submit" disabled={moving}>{moving ? 'Сохраняем…' : 'Перенести'}</button><button type="button" disabled={moving} onClick={() => dialog.current?.close()}>Отмена</button></div></form>
+    </dialog>
   </main>
 }
