@@ -19,6 +19,11 @@ public class Task {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(columnDefinition = "TEXT")
+    private String descriptionDocument;
+    @Transient
+    private boolean descriptionDocumentProvided;
+
     @Column(length = 2048)
     private String videoConferenceUrl;
 
@@ -104,6 +109,10 @@ public class Task {
     public void setDescription(String description) {
         this.description = description;
     }
+
+    public String getDescriptionDocument() { return descriptionDocument; }
+    public void setDescriptionDocument(String value) { descriptionDocument=value; descriptionDocumentProvided=true; }
+    public boolean descriptionDocumentProvided() { return descriptionDocumentProvided; }
 
     public TaskStatus getStatus() {
         return status;

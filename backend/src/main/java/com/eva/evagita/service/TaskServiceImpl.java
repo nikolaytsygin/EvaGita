@@ -78,6 +78,7 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     public Task createTask(Task task) {
         validateTaskTitle(task);
+        if(task.getDescriptionDocument()!=null) { var document=TaskDescription.parse(task.getDescriptionDocument()); task.setDescriptionDocument(document.json());task.setDescription(document.text()); }
         task.setVideoConferenceUrl(normalizeLink(task.getVideoConferenceUrl()));
         task.setFileUrl(normalizeLink(task.getFileUrl()));
         Task savedTask = taskRepository.save(task);
@@ -133,7 +134,7 @@ public class TaskServiceImpl implements TaskService {
     private TaskResponse toResponse(Task task) {
         TaskResponse response = new TaskResponse();
         response.setId(task.getId()); response.setTitle(task.getTitle());
-        response.setDescription(task.getDescription()); response.setStatus(task.getStatus());
+        response.setDescription(task.getDescription()); response.setDescriptionDocument(task.getDescriptionDocument()); response.setStatus(task.getStatus());
         response.setVideoConferenceUrl(task.getVideoConferenceUrl());
         response.setFileUrl(task.getFileUrl());
         response.setPriority(task.getPriority()); response.setDueDate(task.getDueDate());
@@ -266,7 +267,7 @@ public class TaskServiceImpl implements TaskService {
         TaskStatus previousStatus = existingTask.getStatus();
 
         existingTask.setTitle(task.getTitle());
-        existingTask.setDescription(task.getDescription());
+        TaskDescription.apply(task, existingTask);
         // Missing/null optional fields from older clients preserve existing references; empty clears.
         if (task.getVideoConferenceUrl() != null) existingTask.setVideoConferenceUrl(normalizeLink(task.getVideoConferenceUrl()));
         if (task.getFileUrl() != null) existingTask.setFileUrl(normalizeLink(task.getFileUrl()));

@@ -7,6 +7,7 @@ export interface Task {
   title: string
   videoConferenceUrl?: string | null
   fileUrl?: string | null
+  descriptionDocument?: string | null
   description: string | null
   status: TaskStatus
   priority: TaskPriority
@@ -22,6 +23,7 @@ export interface TaskRequest {
   title: string
   videoConferenceUrl?: string | null
   fileUrl?: string | null
+  descriptionDocument?: string | null
   description: string
   status: TaskStatus
   priority: TaskPriority

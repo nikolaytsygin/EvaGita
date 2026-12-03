@@ -22,7 +22,7 @@ class TagsRemovalMigrationTest {
             jdbc.update("INSERT INTO task_tags(task_id,tag_id) VALUES(1001,1001)");
             Map<String,String> before = snapshot(jdbc);
             List<Map<String,Object>> history = jdbc.queryForList("SELECT version,checksum,success FROM flyway_schema_history ORDER BY installed_rank");
-            var flyway = Flyway.configure().dataSource(ds).load();
+            var flyway = Flyway.configure().dataSource(ds).target("14").load();
             assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
             assertThat(flyway.migrate().migrationsExecuted).isZero(); flyway.validate();
             assertThat(snapshot(jdbc)).isEqualTo(before);
@@ -36,7 +36,7 @@ class TagsRemovalMigrationTest {
             pg.start(); var ds = new DriverManagerDataSource(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword());
             var jdbc = new JdbcTemplate(ds); Flyway.configure().dataSource(ds).target("13").load().migrate();
             jdbc.execute("CREATE TABLE unexpected_dependency(id bigint REFERENCES tags(id))");
-            assertThatThrownBy(() -> Flyway.configure().dataSource(ds).load().migrate()).isInstanceOf(org.flywaydb.core.api.FlywayException.class);
+            assertThatThrownBy(() -> Flyway.configure().dataSource(ds).target("14").load().migrate()).isInstanceOf(org.flywaydb.core.api.FlywayException.class);
             assertThat(jdbc.queryForObject("SELECT to_regclass('public.tags') IS NOT NULL AND to_regclass('public.task_tags') IS NOT NULL AND to_regclass('public.unexpected_dependency') IS NOT NULL",Boolean.class)).isTrue();
         }
     }

@@ -52,11 +52,11 @@ public final class RecoveryValidation {
             require(database.equals(jdbc.queryForObject("SELECT current_database()",String.class)));
             require("on".equals(jdbc.queryForObject("SHOW default_transaction_read_only",String.class)));
             pass(stage);
-            stage="SCHEMA_V14"; schemaChecks(jdbc); pass(stage);
+            stage="SCHEMA_V15"; schemaChecks(jdbc); pass(stage);
             stage="FLYWAY_INFO_VALIDATE";
             Flyway flyway=Flyway.configure().dataSource(ds).cleanDisabled(true).baselineOnMigrate(false).load();
-            require(flyway.info().current()!=null && "14".equals(flyway.info().current().getVersion().toString()));
-            require(flyway.info().applied().length==14);
+            require(flyway.info().current()!=null && "15".equals(flyway.info().current().getVersion().toString()));
+            require(flyway.info().applied().length==15);
             flyway.validate(); pass(stage); // No migrate/baseline/repair API is called.
             stage="HIBERNATE_VALIDATE";
             var emf=new LocalContainerEntityManagerFactoryBean();
@@ -86,7 +86,7 @@ public final class RecoveryValidation {
                 Files.writeString(output,JSON.writeValueAsString(actual),StandardOpenOption.TRUNCATE_EXISTING);
                 pass("BASELINE_RECORDED_PROTECT_AND_VERIFY_PROVENANCE");
             }
-            System.out.println("PASS V14 recovery validation; no migrations, claims, SMTP or data mutations");
+            System.out.println("PASS V15 recovery validation; no migrations, claims, SMTP or data mutations");
             return 0;
         }catch(Exception failure){
             System.err.println("FAIL "+(failure instanceof CheckFailure f?f.stage:stage)+"; validation stopped; values redacted");
@@ -112,7 +112,7 @@ public final class RecoveryValidation {
         try {
         require(new HashSet<>(jdbc.queryForList("SELECT tablename FROM pg_tables WHERE schemaname='public'",String.class)).equals(TABLES));
         pass(part);part="HISTORY";
-        require(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','2','3','4','5','6','7','8','9','10','11','12','13','14')",Integer.class)==14);
+        require(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','2','3','4','5','6','7','8','9','10','11','12','13','14','15')",Integer.class)==15);
         require(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE NOT success",Integer.class)==0);
         pass(part);part="V9_CONSTRAINTS";
         Set<String> constraints=new HashSet<>(jdbc.queryForList(

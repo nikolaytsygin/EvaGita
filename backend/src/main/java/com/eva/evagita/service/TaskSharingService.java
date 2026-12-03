@@ -36,7 +36,7 @@ public class TaskSharingService {
                              String email, String state, Instant expiresAt) {}
     public record SharedTask(long id, String title, String description, TaskStatus status,
                              TaskPriority priority, LocalDate dueDate, String videoConferenceUrl,
-                             String fileUrl, long taskVersion, String ownerName) {}
+                             String fileUrl, long taskVersion, String ownerName, String descriptionDocument) {}
 
     public Task create(Task task, TaskRequest request) {
         Task saved=taskService.createTask(task);
@@ -112,7 +112,7 @@ public class TaskSharingService {
             """,(rs,n)->new SharedTask(rs.getLong("id"),rs.getString("title"),rs.getString("description"),
                 TaskStatus.valueOf(rs.getString("status")),TaskPriority.valueOf(rs.getString("priority")),
                 rs.getObject("due_date",LocalDate.class),rs.getString("video_conference_url"),rs.getString("file_url"),
-                rs.getLong("task_version"),rs.getString("owner_name")),actor.getId());
+                rs.getLong("task_version"),rs.getString("owner_name"),rs.getString("description_document")),actor.getId());
     }
 
     public void status(long taskId, TaskStatusRequest request, User actor) {

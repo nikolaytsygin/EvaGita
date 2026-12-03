@@ -11,6 +11,7 @@ public class TaskResponse {
     private Long id;
     private String title;
     private String description;
+    private String descriptionDocument;
 
     private String videoConferenceUrl;
 
@@ -50,6 +51,9 @@ public class TaskResponse {
     public void setDescription(String description) {
         this.description = description;
     }
+
+    public String getDescriptionDocument() { return descriptionDocument; }
+    public void setDescriptionDocument(String value) { descriptionDocument=value;  }
 
     public TaskStatus getStatus() {
         return status;

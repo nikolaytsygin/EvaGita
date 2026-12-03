@@ -365,6 +365,8 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 "email_outbox_event_type_check","email_outbox","event_type",Set.of("VERIFICATION","RECOVERY","TASK_INVITATION","TASK_REVOKED")));
     }
 
+    static { EXPECTED_COLUMNS.put("tasks",new java.util.HashMap<>(EXPECTED_COLUMNS.get("tasks"))); EXPECTED_COLUMNS.get("tasks").put("description_document", nullableColumn("text")); }
+
     @Autowired
     private Flyway flyway;
 
@@ -374,8 +376,8 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     @Test
     void migratesV1AndValidatesTheCompleteSchema() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("14");
-        assertThat(flyway.info().current().getDescription()).isEqualTo("remove tags");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("15");
+        assertThat(flyway.info().current().getDescription()).isEqualTo("task description document");
 
         Set<String> tables = jdbcTemplate.queryForList(
                 """
@@ -414,7 +416,7 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 Integer.class
         )).isZero();
 
-        assertThat(flyway.info().applied()).hasSize(14);
+        assertThat(flyway.info().applied()).hasSize(15);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history "
                         + "WHERE version = '1' AND success = true",

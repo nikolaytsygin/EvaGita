@@ -1,7 +1,7 @@
 import client from './client'
 import type { TaskStatus, TaskPriority } from '../types/task'
 export interface TaskInvitation { id: string; taskId: number; taskTitle: string; ownerName: string; email: string; state: string; expiresAt: string }
-export interface SharedTask { id: number; title: string; description: string | null; status: TaskStatus; priority: TaskPriority; dueDate: string | null; videoConferenceUrl: string | null; fileUrl: string | null; taskVersion: number; ownerName: string }
+export interface SharedTask { id: number; title: string; description: string | null; descriptionDocument?: string | null; status: TaskStatus; priority: TaskPriority; dueDate: string | null; videoConferenceUrl: string | null; fileUrl: string | null; taskVersion: number; ownerName: string }
 export const getInvitations = async () => (await client.get<TaskInvitation[]>('/task-sharing/invitations')).data
 export const getSharedTasks = async () => (await client.get<SharedTask[]>('/task-sharing/tasks')).data
 export const getParticipants = async (id: number) => (await client.get<TaskInvitation[]>(`/task-sharing/tasks/${id}/participants`)).data

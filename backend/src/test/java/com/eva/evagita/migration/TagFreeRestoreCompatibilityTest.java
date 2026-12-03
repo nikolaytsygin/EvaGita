@@ -13,7 +13,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
 class TagFreeRestoreCompatibilityTest {
-    @ParameterizedTest @ValueSource(ints={13,14})
+    @ParameterizedTest @ValueSource(ints={13,14,15})
     void realBackupAndRestorePreservesLegacyOrTagFreeSchema(int version) throws Exception {
         String password=UUID.randomUUID().toString();
         try(var source=new PostgreSQLContainer<>("postgres:17").withDatabaseName("source").withPassword(password);
@@ -24,6 +24,7 @@ class TagFreeRestoreCompatibilityTest {
             var jdbc=new JdbcTemplate(ds);
             jdbc.update("INSERT INTO users(id,username,email,password,created_at) VALUES(1001,'restore-test','restore@example.invalid','synthetic',now())");
             jdbc.update("INSERT INTO tasks(id,title,status,priority,user_id,created_at,updated_at) VALUES(1001,'Preserve task','TODO','MEDIUM',1001,now(),now())");
+            if(version==15) jdbc.update("UPDATE tasks SET description='Rich restored text',description_document=? WHERE id=1001", "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Rich restored text\",\"marks\":[{\"type\":\"bold\"}]}]}]}");
             if(version==13) { jdbc.update("INSERT INTO tags(id,name,user_id) VALUES(1001,'Historical tag',1001)"); jdbc.update("INSERT INTO task_tags(task_id,tag_id) VALUES(1001,1001)"); }
             Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath().getParent();
             for(var pg:new PostgreSQLContainer<?>[]{source,target}) {
@@ -40,7 +41,7 @@ class TagFreeRestoreCompatibilityTest {
             String restoredUrl=target.getJdbcUrl().replace("/admin","/restored");
             var restored=new JdbcTemplate(new DriverManagerDataSource(restoredUrl,target.getUsername(),password));
             assertThat(TagsRemovalMigrationTest.snapshot(restored)).isEqualTo(TagsRemovalMigrationTest.snapshot(jdbc));
-            assertThat(restored.queryForObject("SELECT to_regclass('public.tags') IS NULL",Boolean.class)).isEqualTo(version==14);
+            assertThat(restored.queryForObject("SELECT to_regclass('public.tags') IS NULL",Boolean.class)).isEqualTo(version>=14);
             if(version==13) assertThat(restored.queryForObject("SELECT count(*) FROM task_tags",Integer.class)).isEqualTo(1);
             Flyway check=Flyway.configure().dataSource(restoredUrl,target.getUsername(),password).target(Integer.toString(version)).load(); check.validate(); assertThat(check.info().applied()).hasSize(version);
         }

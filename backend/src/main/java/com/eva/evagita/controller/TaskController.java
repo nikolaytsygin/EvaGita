@@ -196,6 +196,7 @@ public class TaskController {
         Task task = new Task();
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
+        if(request.descriptionDocumentProvided()) task.setDescriptionDocument(request.getDescriptionDocument());
         task.setVideoConferenceUrl(request.getVideoConferenceUrl());
         task.setFileUrl(request.getFileUrl());
         task.setStatus(request.getStatus());
@@ -219,6 +220,7 @@ public class TaskController {
         response.setId(task.getId());
         response.setTitle(task.getTitle());
         response.setDescription(task.getDescription());
+        response.setDescriptionDocument(task.getDescriptionDocument());
         response.setVideoConferenceUrl(task.getVideoConferenceUrl());
         response.setFileUrl(task.getFileUrl());
         response.setStatus(task.getStatus());

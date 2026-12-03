@@ -5,6 +5,7 @@ import HttpUrlInput from '../components/HttpUrlInput'
 import DateInput from '../components/DateInput'
 import UiIcon from '../components/UiIcon'
 import TaskRecord from '../components/TaskRecord'
+import DescriptionField from '../components/description/DescriptionField'
 import ActionMenu from '../components/ActionMenu'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
@@ -34,6 +35,7 @@ const priorityLabels: Record<TaskPriority, string> = { LOW: 'Низкий', MEDI
 const emptyForm: TaskRequest = {
   title: '',
   description: '',
+  descriptionDocument: null,
   videoConferenceUrl: '',
   fileUrl: '',
   status: 'TODO',
@@ -205,7 +207,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       const request: TaskRequest = {
         ...form,
         title: form.title.trim(),
-        description: form.description.trim(),
+        description: form.descriptionDocument ? form.description : form.description.trim(),
         videoConferenceUrl: form.videoConferenceUrl?.trim() ?? '',
         fileUrl: form.fileUrl?.trim() ?? '',
         dueDate: form.dueDate || null,
@@ -250,6 +252,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
     setForm({
       title: task.title,
       description: task.description ?? '',
+      descriptionDocument: task.descriptionDocument ?? null,
       videoConferenceUrl: task.videoConferenceUrl ?? '',
       fileUrl: task.fileUrl ?? '',
       status: task.status,
@@ -325,6 +328,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       setForm({
         title: currentTask.title,
         description: currentTask.description ?? '',
+        descriptionDocument: currentTask.descriptionDocument ?? null,
         videoConferenceUrl: currentTask.videoConferenceUrl ?? '',
         fileUrl: currentTask.fileUrl ?? '',
         status: currentTask.status,
@@ -431,19 +435,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
             />
           </label>
 
-          <label>
-            Описание
-            <textarea
-              value={form.description}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  description: event.target.value,
-                })
-              }
-              rows={4}
-            />
-          </label>
+          <DescriptionField title={form.title} text={form.description} document={form.descriptionDocument} onChange={(description, descriptionDocument) => { setForm({ ...form, description, descriptionDocument }); setEditorDirty(true) }} />
 
           <label>
             Статус

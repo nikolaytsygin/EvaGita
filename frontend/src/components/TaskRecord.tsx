@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { Link } from 'react-router-dom'
 import LinkifiedText from './LinkifiedText'
@@ -10,6 +10,8 @@ import { httpHref } from '../utils/httpLink'
 import { getTaskById, updateTask } from '../api/tasks'
 import type { Task, TaskRequest } from '../types/task'
 import type { Project } from '../types/project'
+const DescriptionEditor = lazy(() => import('./description/DescriptionEditor'))
+import DescriptionView from './description/DescriptionView'
 import './task-detail.css'
 const statuses = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Выполнено' }
 const priorities = { LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий' }
@@ -29,6 +31,8 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const trigger = useRef<HTMLButtonElement | null>(null)
+  const restoreFocus = useRef(false)
+  useEffect(() => { if (field === null && !busy && restoreFocus.current) { restoreFocus.current = false; trigger.current?.focus() } }, [field, busy])
   // Dismiss property popovers without stealing focus from the outside target.
   // Inline content drafts are closed only by an explicit Save/Cancel action.
   useEffect(() => {
@@ -45,7 +49,7 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); document.removeEventListener('keydown', escape) }
   }, [field])
-  function close() { setField(null); setError(''); setConflict(false); trigger.current?.focus() }
+  function close() { restoreFocus.current = true; setField(null); setError(''); setConflict(false) }
   function open(next: Field, button: HTMLButtonElement) {
     if (busy || isContent(field)) return
     trigger.current = button; setField(field === next ? null : next); setError(''); setNotice(''); setQuery(''); setConflict(false)
@@ -59,7 +63,7 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
     if (flight.current || conflict) return
     flight.current = true; setBusy(true); setError(''); setNotice('')
     try {
-      const saved = await updateTask(task.id, { title: task.title, description: task.description || '', status: task.status, priority: task.priority, dueDate: task.dueDate, projectId: task.projectId, videoConferenceUrl: task.videoConferenceUrl, fileUrl: task.fileUrl, taskVersion: task.taskVersion, ...patch })
+      const saved = await updateTask(task.id, { title: task.title, description: task.description || '', descriptionDocument: task.descriptionDocument, status: task.status, priority: task.priority, dueDate: task.dueDate, projectId: task.projectId, videoConferenceUrl: task.videoConferenceUrl, fileUrl: task.fileUrl, taskVersion: task.taskVersion, ...patch })
       onSaved(saved)
       close(); setNotice('Изменения сохранены.')
     } catch (failure) {
@@ -85,8 +89,8 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
     <button type="button" className="detail-picker-close" disabled={busy} onClick={close}>Отмена</button>
   </div>
   const pencil = (key: Content, label: string) => <button type="button" className="detail-edit" aria-label={`Изменить: ${label}`} title={`Изменить: ${label}`} disabled={busy || isContent(field)} onClick={event => editContent(key, event.currentTarget)}><UiIcon name="edit" /></button>
-  const editor = (key: Content, label: string) => field === key && <form className="detail-inline-editor" aria-label={`Редактирование: ${label}`} onSubmit={event => { event.preventDefault(); void save({ [key]: key === 'description' ? draft : draft.trim() }) }}>
-    {key === 'description' ? <textarea autoFocus aria-label="Описание задачи" rows={5} value={draft} disabled={busy} onChange={event => setDraft(event.target.value)} /> : <HttpUrlInput autoFocus disabled={busy} value={draft} label={label} onChange={setDraft} />}
+  const editor = (key: Content, label: string) => field === key && key !== 'description' && <form className="detail-inline-editor" aria-label={`Редактирование: ${label}`} onSubmit={event => { event.preventDefault(); void save({ [key]: draft.trim() }) }}>
+    <HttpUrlInput autoFocus disabled={busy} value={draft} label={label} onChange={setDraft} />
     <div className="detail-inline-actions"><button type="submit" disabled={busy || conflict}>{busy ? 'Сохраняем…' : 'Сохранить'}</button><button type="button" disabled={busy} onClick={close}>Отмена</button></div>
   </form>
   const resource = (key: 'videoConferenceUrl' | 'fileUrl', title: string) => {
@@ -98,11 +102,12 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
     </div>
   }
   return <article className="collaborative-record">
+    {field === 'description' && <Suspense fallback={<p role="status">Загрузка редактора…</p>}><DescriptionEditor title={task.title} text={task.description || ''} document={task.descriptionDocument} busy={busy} error={error} notice={notice} conflict={conflict} onClose={close} onReload={() => void reload()} onSave={(text, document) => void save({ description: text, descriptionDocument: document })} /></Suspense>}
     <nav className="breadcrumbs" aria-label="Путь к задаче"><Link to="/tasks">Задачи</Link><span>/</span><span>{projects.find(project => project.id === task.projectId)?.name || 'Без проекта'}</span></nav>
     <header className="detail-heading"><h1><LinkifiedText text={task.title} /></h1><button type="button" disabled={busy || field !== null} onClick={onEdit}>✎ Изменить задачу</button></header>
     <dl ref={properties} className="detail-properties" aria-label="Параметры задачи">{([['status', 'Статус', statuses[task.status]], ['dueDate', 'Срок', task.dueDate ? task.dueDate.split('-').reverse().join('.') : 'Без срока'], ['priority', 'Приоритет', priorities[task.priority]], ['projectId', 'Проект', projects.find(project => project.id === task.projectId)?.name || 'Без проекта']] as const).map(([key, label, value]) => <div key={key} data-property={key}><dt>{label}</dt><dd>{control(key, label.toLowerCase(), value)}{picker(key)}</dd></div>)}</dl>
-    <div className="detail-body"><div className="detail-content"><section className="detail-description-section"><div className="detail-section-heading"><h2>Описание</h2>{pencil('description', 'описание')}</div>{field === 'description' ? editor('description', 'описание') : task.description ? <p className="detail-description"><LinkifiedText text={task.description} /></p> : <button type="button" className="detail-empty-action" disabled={busy || isContent(field)} onClick={event => editContent('description', event.currentTarget)}>Добавить описание</button>}</section>
-    {busy && <p role="status">Сохраняем…</p>}{notice && <p role="status" className="detail-notice">{notice}</p>}{error && <div role="alert" className="detail-error"><p>{error}</p><button type="button" disabled={busy} onClick={() => void reload()}>Обновить карточку</button></div>}
+    <div className="detail-body"><div className="detail-content"><section className="detail-description-section"><div className="detail-section-heading"><h2>Описание</h2>{pencil('description', 'описание')}</div>{task.description || task.descriptionDocument ? <DescriptionView text={task.description} document={task.descriptionDocument} /> : <button type="button" className="detail-empty-action" disabled={busy || isContent(field)} onClick={event => editContent('description', event.currentTarget)}>Добавить описание</button>}</section>
+    {field !== 'description' && busy && <p role="status">Сохраняем…</p>}{field !== 'description' && notice && <p role="status" className="detail-notice">{notice}</p>}{field !== 'description' && error && <div role="alert" className="detail-error"><p>{error}</p><button type="button" disabled={busy} onClick={() => void reload()}>Обновить карточку</button></div>}
     <section className="detail-resources"><h2>Ссылки и материалы</h2>{resource('videoConferenceUrl', 'Видеоконференция')}{resource('fileUrl', 'Файл в хранилище')}</section>
     </div><TaskParticipants taskId={task.id} /></div>
   </article>

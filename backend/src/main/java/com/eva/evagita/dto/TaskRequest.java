@@ -12,6 +12,8 @@ public class TaskRequest {
     private String title;
 
     private String description;
+    private String descriptionDocument;
+    private boolean descriptionDocumentProvided;
 
     @com.eva.evagita.validation.HttpLink
     private String videoConferenceUrl;
@@ -48,6 +50,10 @@ public class TaskRequest {
     public void setDescription(String description) {
         this.description = description;
     }
+
+    public String getDescriptionDocument() { return descriptionDocument; }
+    public void setDescriptionDocument(String value) { descriptionDocument=value; descriptionDocumentProvided=true; }
+    public boolean descriptionDocumentProvided() { return descriptionDocumentProvided; }
 
     public TaskStatus getStatus() {
         return status;
