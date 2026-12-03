@@ -27,7 +27,7 @@ test('inline changes retain resource links and use the latest version for subseq
   await page.getByRole('button', { name: 'Изменить: приоритет', exact: true }).click(); await page.getByRole('option', { name: 'Высокий', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Изменить: приоритет', exact: true })).toContainText('Высокий')
   expect(writes.filter(w => w.method === 'PUT')).toHaveLength(4)
-  await expect(page.getByRole('link', { name: 'Подключиться ↗' })).toHaveAttribute('href', 'https://example.test/meet')
+  await expect(page.getByRole('link', { name: 'Открыть: видеоконференция' })).toHaveAttribute('href', 'https://example.test/meet')
 })
 for (const notify of [true, false]) test(`revocation confirmation, cancellation and notify=${notify}`, async ({ page }) => {
   const writes = await setup(page)

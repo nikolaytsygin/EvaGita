@@ -11,3 +11,9 @@ Participants retain existing status-only rights. Inline property editing, partic
 The read-only `RecoveryValidation` utility now validates V1–V13, with unchanged key/baseline/Hibernate checks. Use the matching application artifact for a restored snapshot; the validator never applies migrations itself.
 
 V14 removes only task_tags and tags. Historical V1–V13 SQL stays immutable; all other task/user/project/sharing/email data and optimistic versions are retained. The generic authenticated missing-route response is HTTP 404. The former frontend /tags URL uses the normal unknown-route redirect; no tag page or menu item exists. RecoveryValidation targets the complete V1–V14 schema.
+
+## Inline description and material editing — 4 December 2026
+
+Owner task details expose independent pencil buttons for description, videoConferenceUrl and fileUrl. Each opens an in-place form with explicit Save/Cancel using the existing versioned task PUT; other properties and links are retained. Empty link input sends an empty string (the existing clear contract). Safe material icon/title/domain are one external anchor with target=_blank and rel=noopener noreferrer; its pencil is a separate sibling button. Empty materials provide add actions. No API, schema, sharing or authorization changes.
+
+Property popovers close on pointer interaction or focus outside the current property and on Escape, without writing data. Outside dismissal leaves focus on the intended outside target; Escape/Cancel returns it to the trigger. Content editors do not dismiss on outside clicks/Escape. Only one content editor is active; other property/editor controls are disabled while its draft is open. HTTP409 retains the draft and blocks save until explicit reload; reload preserves the draft and uses the latest task version/other fields. Generic failures preserve draft and allow retry.

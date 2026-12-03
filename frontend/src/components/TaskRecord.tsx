@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { Link } from 'react-router-dom'
 import LinkifiedText from './LinkifiedText'
 import DateInput from './DateInput'
 import TaskParticipants from './TaskParticipants'
+import HttpUrlInput from './HttpUrlInput'
+import UiIcon from './UiIcon'
 import { httpHref } from '../utils/httpLink'
 import { getTaskById, updateTask } from '../api/tasks'
 import type { Task, TaskRequest } from '../types/task'
@@ -11,31 +13,59 @@ import type { Project } from '../types/project'
 import './task-detail.css'
 const statuses = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Выполнено' }
 const priorities = { LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий' }
-type Field = 'dueDate' | 'priority' | 'projectId' | 'status'
+type Property = 'dueDate' | 'priority' | 'projectId' | 'status'
+type Content = 'description' | 'videoConferenceUrl' | 'fileUrl'
+type Field = Property | Content
+const isContent = (field: Field | null): field is Content => field === 'description' || field === 'videoConferenceUrl' || field === 'fileUrl'
 export default function TaskRecord({ task, projects, catalogsLoading, onEdit, onSaved }: { task: Task; projects: Project[]; catalogsLoading: boolean; onEdit: () => void; onSaved: (task: Task) => void }) {
   const [field, setField] = useState<Field | null>(null)
   const [date, setDate] = useState('')
   const [query, setQuery] = useState('')
+  const [draft, setDraft] = useState('')
+  const [conflict, setConflict] = useState(false)
+  const properties = useRef<HTMLDListElement>(null)
   const [busy, setBusy] = useState(false)
   const flight = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const trigger = useRef<HTMLButtonElement | null>(null)
-  function close() { setField(null); trigger.current?.focus() }
+  // Dismiss property popovers without stealing focus from the outside target.
+  // Inline content drafts are closed only by an explicit Save/Cancel action.
+  useEffect(() => {
+    if (!field || isContent(field)) return
+    const outside = (event: Event) => {
+      const target = event.target
+      if (!flight.current && target instanceof Node && !properties.current?.querySelector(`[data-property="${field}"]`)?.contains(target)) setField(null)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !flight.current) { event.preventDefault(); setField(null); trigger.current?.focus() }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); document.removeEventListener('keydown', escape) }
+  }, [field])
+  function close() { setField(null); setError(''); setConflict(false); trigger.current?.focus() }
   function open(next: Field, button: HTMLButtonElement) {
-    if (busy) return
-    trigger.current = button; setField(field === next ? null : next); setError(''); setNotice(''); setQuery('')
+    if (busy || isContent(field)) return
+    trigger.current = button; setField(field === next ? null : next); setError(''); setNotice(''); setQuery(''); setConflict(false)
     setDate(task.dueDate || '')
   }
+  function editContent(next: Content, button: HTMLButtonElement) {
+    if (busy || isContent(field)) return
+    trigger.current = button; setField(next); setDraft(task[next] || ''); setError(''); setNotice(''); setConflict(false)
+  }
   async function save(patch: Partial<TaskRequest>) {
-    if (flight.current) return
+    if (flight.current || conflict) return
     flight.current = true; setBusy(true); setError(''); setNotice('')
     try {
       const saved = await updateTask(task.id, { title: task.title, description: task.description || '', status: task.status, priority: task.priority, dueDate: task.dueDate, projectId: task.projectId, videoConferenceUrl: task.videoConferenceUrl, fileUrl: task.fileUrl, taskVersion: task.taskVersion, ...patch })
       onSaved(saved)
       close(); setNotice('Изменения сохранены.')
     } catch (failure) {
-      setError(isAxiosError(failure) && failure.response?.status === 409
+      const stale = isAxiosError(failure) && failure.response?.status === 409
+      setConflict(stale)
+      setError(stale
         ? 'Задача изменилась в другом окне. Обнови карточку и проверь изменения перед сохранением.'
         : 'Не удалось сохранить изменение. Повтори попытку.')
     } finally { flight.current = false; setBusy(false) }
@@ -43,28 +73,37 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
   async function reload() {
     if (flight.current) return
     flight.current = true; setBusy(true)
-    try { onSaved(await getTaskById(task.id)); close(); setError(''); setNotice('Карточка обновлена. Проверь значения перед изменением.') }
+    try { onSaved(await getTaskById(task.id)); if (!isContent(field)) close(); setConflict(false); setError(''); setNotice(isContent(field) ? 'Карточка обновлена. Черновик сохранён. Проверь изменения перед сохранением.' : 'Карточка обновлена. Проверь значения перед изменением.') }
     catch { setError('Не удалось обновить карточку.') }
     finally { flight.current = false; setBusy(false) }
   }
-  const control = (key: Field, label: string, value: React.ReactNode) => <button type="button" className={`detail-value ${key === 'priority' ? `detail-priority--${task.priority.toLowerCase()}` : key === 'status' ? 'detail-value--status' : ''}`} title={typeof value === 'string' ? value : undefined} aria-label={`Изменить: ${label}`} aria-expanded={field === key} disabled={busy || (catalogsLoading && key === 'projectId')} onClick={event => open(key, event.currentTarget)}><span className="detail-value-text">{value}</span><span aria-hidden="true">⌄</span></button>
-  const picker = (key: Field) => field === key && <div className="detail-picker" role="group" aria-label={`Выбор: ${key}`} onKeyDown={event => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); close() } }}>
+  const control = (key: Property, label: string, value: React.ReactNode) => <button type="button" className={`detail-value ${key === 'priority' ? `detail-priority--${task.priority.toLowerCase()}` : key === 'status' ? 'detail-value--status' : ''}`} title={typeof value === 'string' ? value : undefined} aria-label={`Изменить: ${label}`} aria-expanded={field === key} disabled={busy || isContent(field) || (catalogsLoading && key === 'projectId')} onClick={event => open(key, event.currentTarget)}><span className="detail-value-text">{value}</span><span aria-hidden="true">⌄</span></button>
+  const picker = (key: Property) => field === key && <div className="detail-picker" role="group" aria-label={`Выбор: ${key}`} onKeyDown={event => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); close() } }}>
     {key === 'dueDate' && <><DateInput value={date} onChange={setDate} label="Новый срок" /><div className="detail-picker-actions"><button type="button" disabled={busy} onClick={() => void save({ dueDate: null })}>Без срока</button><button type="button" disabled={busy || !date} onClick={() => void save({ dueDate: date })}>Применить</button></div></>}
     {(key === 'priority' || key === 'status') && <div role="listbox" aria-label={key === 'priority' ? 'Новый приоритет' : 'Новый статус'} className="detail-choice-list">{Object.entries(key === 'priority' ? priorities : statuses).map(([id, name]) => <button autoFocus={task[key] === id} type="button" role="option" aria-selected={task[key] === id} className={key === 'priority' ? `detail-priority--${id.toLowerCase()}` : ''} disabled={busy} key={id} onClick={() => void save({ [key]: id })}>{name}{task[key] === id ? ' ✓' : ''}</button>)}</div>}
     {key === 'projectId' && <><input autoFocus aria-label="Найти проект" placeholder="Найти проект" value={query} onChange={event => setQuery(event.target.value)} /><div className="detail-options"><button type="button" disabled={busy} onClick={() => void save({ projectId: null })}>Без проекта</button>{projects.filter(project => project.name.toLowerCase().includes(query.toLowerCase())).map(project => <button type="button" disabled={busy} key={project.id} onClick={() => void save({ projectId: project.id })}>{project.name}{task.projectId === project.id ? ' ✓' : ''}</button>)}</div></>}
     <button type="button" className="detail-picker-close" disabled={busy} onClick={close}>Отмена</button>
   </div>
-  const resource = (url: string | null | undefined, title: string, action: string) => {
-    const href = url && httpHref(url)
-    return href ? <div className="detail-resource"><span className="detail-resource-icon" aria-hidden="true">{title === 'Видеоконференция' ? '▷' : '▱'}</span><div><strong>{title}</strong><small>{new URL(href).hostname}</small></div><a href={href} target="_blank" rel="noopener noreferrer">{action} ↗</a></div> : null
+  const pencil = (key: Content, label: string) => <button type="button" className="detail-edit" aria-label={`Изменить: ${label}`} title={`Изменить: ${label}`} disabled={busy || isContent(field)} onClick={event => editContent(key, event.currentTarget)}><UiIcon name="edit" /></button>
+  const editor = (key: Content, label: string) => field === key && <form className="detail-inline-editor" aria-label={`Редактирование: ${label}`} onSubmit={event => { event.preventDefault(); void save({ [key]: key === 'description' ? draft : draft.trim() }) }}>
+    {key === 'description' ? <textarea autoFocus aria-label="Описание задачи" rows={5} value={draft} disabled={busy} onChange={event => setDraft(event.target.value)} /> : <HttpUrlInput autoFocus disabled={busy} value={draft} label={label} onChange={setDraft} />}
+    <div className="detail-inline-actions"><button type="submit" disabled={busy || conflict}>{busy ? 'Сохраняем…' : 'Сохранить'}</button><button type="button" disabled={busy} onClick={close}>Отмена</button></div>
+  </form>
+  const resource = (key: 'videoConferenceUrl' | 'fileUrl', title: string) => {
+    const href = task[key] && httpHref(task[key])
+    const contents = <><span className="detail-resource-icon" aria-hidden="true">{key === 'videoConferenceUrl' ? '▷' : '▱'}</span><span className="detail-resource-label"><strong>{title}</strong><small>{href ? new URL(href).hostname : 'Добавить ссылку'}</small></span></>
+    return <div className={`detail-resource${field === key ? ' detail-resource--editing' : ''}`}>
+      <div className="detail-resource-row">{href ? <a className="detail-resource-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Открыть: ${title.toLowerCase()}`}>{contents}</a> : <button type="button" className="detail-resource-empty" disabled={busy || isContent(field)} onClick={event => editContent(key, event.currentTarget)}>{contents}</button>}{pencil(key, title.toLowerCase())}</div>
+      {editor(key, title)}
+    </div>
   }
   return <article className="collaborative-record">
     <nav className="breadcrumbs" aria-label="Путь к задаче"><Link to="/tasks">Задачи</Link><span>/</span><span>{projects.find(project => project.id === task.projectId)?.name || 'Без проекта'}</span></nav>
     <header className="detail-heading"><h1><LinkifiedText text={task.title} /></h1><button type="button" disabled={busy || field !== null} onClick={onEdit}>✎ Изменить задачу</button></header>
-    <dl className="detail-properties" aria-label="Параметры задачи">{([['status', 'Статус', statuses[task.status]], ['dueDate', 'Срок', task.dueDate ? task.dueDate.split('-').reverse().join('.') : 'Без срока'], ['priority', 'Приоритет', priorities[task.priority]], ['projectId', 'Проект', projects.find(project => project.id === task.projectId)?.name || 'Без проекта']] as const).map(([key, label, value]) => <div key={key}><dt>{label}</dt><dd>{control(key, label.toLowerCase(), value)}{picker(key)}</dd></div>)}</dl>
-    <div className="detail-body"><div className="detail-content"><section><h2>Описание</h2>{task.description ? <p className="detail-description"><LinkifiedText text={task.description} /></p> : <button type="button" className="detail-empty-action" onClick={onEdit}>Добавить описание</button>}</section>
+    <dl ref={properties} className="detail-properties" aria-label="Параметры задачи">{([['status', 'Статус', statuses[task.status]], ['dueDate', 'Срок', task.dueDate ? task.dueDate.split('-').reverse().join('.') : 'Без срока'], ['priority', 'Приоритет', priorities[task.priority]], ['projectId', 'Проект', projects.find(project => project.id === task.projectId)?.name || 'Без проекта']] as const).map(([key, label, value]) => <div key={key} data-property={key}><dt>{label}</dt><dd>{control(key, label.toLowerCase(), value)}{picker(key)}</dd></div>)}</dl>
+    <div className="detail-body"><div className="detail-content"><section className="detail-description-section"><div className="detail-section-heading"><h2>Описание</h2>{pencil('description', 'описание')}</div>{field === 'description' ? editor('description', 'описание') : task.description ? <p className="detail-description"><LinkifiedText text={task.description} /></p> : <button type="button" className="detail-empty-action" disabled={busy || isContent(field)} onClick={event => editContent('description', event.currentTarget)}>Добавить описание</button>}</section>
     {busy && <p role="status">Сохраняем…</p>}{notice && <p role="status" className="detail-notice">{notice}</p>}{error && <div role="alert" className="detail-error"><p>{error}</p><button type="button" disabled={busy} onClick={() => void reload()}>Обновить карточку</button></div>}
-    <section className="detail-resources"><h2>Ссылки и материалы</h2>{resource(task.videoConferenceUrl, 'Видеоконференция', 'Подключиться')}{resource(task.fileUrl, 'Файл в хранилище', 'Открыть')}{!task.videoConferenceUrl && !task.fileUrl && <button type="button" className="detail-empty-action" onClick={onEdit}>Добавить встречу или ссылку на файл</button>}</section>
+    <section className="detail-resources"><h2>Ссылки и материалы</h2>{resource('videoConferenceUrl', 'Видеоконференция')}{resource('fileUrl', 'Файл в хранилище')}</section>
     </div><TaskParticipants taskId={task.id} /></div>
   </article>
 }

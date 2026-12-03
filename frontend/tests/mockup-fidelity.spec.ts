@@ -261,8 +261,8 @@ test('expanded form persists resource links and renders safe text links after sa
   await editor.getByRole('button', { name: 'Создать задачу', exact: true }).click()
   await expect(editor).not.toBeVisible()
   await page.goto('/tasks/77')
-  await expect(page.getByRole('link', { name: 'Подключиться ↗' })).toHaveAttribute('href', saved.videoConferenceUrl)
-  await expect(page.getByRole('link', { name: 'Открыть ↗' })).toHaveAttribute('href', saved.fileUrl)
+  await expect(page.getByRole('link', { name: 'Открыть: видеоконференция' })).toHaveAttribute('href', saved.videoConferenceUrl)
+  await expect(page.getByRole('link', { name: 'Открыть: файл в хранилище' })).toHaveAttribute('href', saved.fileUrl)
   const textLink = page.getByRole('link', { name: 'https://docs.example.org/guide', exact: true })
   await expect(textLink).toHaveAttribute('target', '_blank')
   await expect(textLink).toHaveAttribute('rel', 'noopener noreferrer')
@@ -272,7 +272,7 @@ test('expanded form persists resource links and renders safe text links after sa
   await expect(editor.getByLabel('Ссылка на видеоконференцию')).toHaveValue(saved.videoConferenceUrl)
   await editor.getByLabel('Ссылка на файл', { exact: true }).fill('')
   await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Открыть ↗' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Открыть: файл в хранилище' })).toHaveCount(0)
 })
 
 test('task text is escaped and unsafe resource protocols cannot be submitted', async ({ page }) => {
@@ -283,7 +283,7 @@ test('task text is escaped and unsafe resource protocols cannot be submitted', a
   await page.goto('/tasks/1')
   await expect(page.locator('.collaborative-record img, .collaborative-record script')).toHaveCount(0)
   await expect(page.locator('.collaborative-record a[href^="javascript:"], .collaborative-record a[href^="data:"]')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Подключиться ↗' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Открыть: видеоконференция' })).toHaveCount(0)
   await expect(page.locator('.collaborative-record a[href*="huge.example.org"]')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'https://safe.example.org/path_(part)', exact: true })).toBeVisible()
   await page.goto('/tasks')
