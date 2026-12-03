@@ -97,6 +97,8 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [tagsLoading, setTagsLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const saveInFlight = useRef(false)
+  const [pendingTagTaskId, setPendingTagTaskId] = useState<number | null>(null)
   const [reloadingConflict, setReloadingConflict] = useState(false)
   const [conflictTaskId, setConflictTaskId] = useState<number | null>(null)
   const [error, setError] = useState('')
@@ -200,8 +202,9 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
     await loadTasks()
   }
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const handleSubmit = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault()
+    if (saveInFlight.current) return
 
     if (!form.title.trim()) {
       setError('Укажи название задачи.')
@@ -220,9 +223,12 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         return
       }
     }
+    saveInFlight.current = true
     setSaving(true)
     setError('')
     setConflictTaskId(null)
+    let taskId = pendingTagTaskId ?? editingId
+    let fieldsSaved = pendingTagTaskId !== null
 
     try {
       const request: TaskRequest = {
@@ -239,13 +245,16 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       }
 
       if (editingId === null) request.participantEmails = participantEmails
-      let taskId = editingId
-
-      if (editingId === null) {
-        const createdTask = await createTask(request)
-        taskId = createdTask.id
-      } else {
-        await updateTask(editingId, request)
+      // Retry only unfinished tag work after a partial save. Repeating the PUT
+      // would use a stale version; repeating POST would create a duplicate task.
+      if (pendingTagTaskId === null) {
+        const savedTask = editingId === null
+          ? await createTask(request)
+          : await updateTask(editingId, request)
+        taskId = savedTask.id
+        fieldsSaved = true
+        setEditingId(savedTask.id)
+        setEditingTaskVersion(savedTask.taskVersion)
       }
 
       if (taskId !== null) {
@@ -260,17 +269,14 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           (tagId) => !selectedTagIds.includes(tagId),
         )
 
-        await Promise.all([
-          ...tagsToAdd.map((tagId) =>
-            addTagToTask(taskId!, tagId),
-          ),
-          ...tagsToRemove.map((tagId) =>
-            removeTagFromTask(taskId!, tagId),
-          ),
-        ])
+        // Each relation mutation advances the same task's optimistic version.
+        // Requests for one task must not race with one another.
+        for (const tagId of tagsToAdd) await addTagToTask(taskId, tagId)
+        for (const tagId of tagsToRemove) await removeTagFromTask(taskId, tagId)
       }
 
       if (detailTask) setDetailOverride(await getTaskById(detailTask.id))
+      setPendingTagTaskId(null)
       setForm(emptyForm)
       setParticipantInput('')
       setSelectedTagIds([])
@@ -279,7 +285,10 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       setEditorDirty(false)
       await loadTasks()
     } catch (error: unknown) {
-      if (isAxiosError(error) && error.response?.status === 409) {
+      if (fieldsSaved && taskId !== null) {
+        setPendingTagTaskId(taskId)
+        setError('Основные поля задачи сохранены. Не удалось завершить сохранение тегов или обновить карточку. Повтори завершение — сохранённые поля не будут отправлены заново.')
+      } else if (isAxiosError(error) && error.response?.status === 409) {
         setConflictTaskId(editingId)
         setError(
           'Задача изменена в другом окне. Твой текст сохранён в форме. Загрузи актуальную версию перед повторным сохранением.',
@@ -288,11 +297,13 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         setError('Не удалось сохранить задачу.')
       }
     } finally {
+      saveInFlight.current = false
       setSaving(false)
     }
   }
 
   const handleEdit = (task: Task) => {
+    setPendingTagTaskId(null)
     setEditingId(task.id)
     setEditingTaskVersion(task.taskVersion)
     setConflictTaskId(null)
@@ -349,6 +360,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   }
 
   const handleReset = () => {
+    setPendingTagTaskId(null)
     setForm(emptyForm)
     setSelectedTagIds([])
     setEditingId(null)
@@ -398,9 +410,14 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
   const closeEditor = () => {
     if (saving || (editorDirty && !window.confirm('Закрыть форму и потерять несохранённые изменения?'))) return
+    const partiallySavedId = pendingTagTaskId
     handleReset()
     setEditorDirty(false)
     setEditorOpen(false)
+    if (partiallySavedId !== null) {
+      if (detailTask) void getTaskById(partiallySavedId).then(setDetailOverride).catch(() => setError('Не удалось обновить карточку. Обнови страницу перед повторным редактированием.'))
+      else void loadTasks()
+    }
   }
 
   const visibleTasks = limit === 'all' ? tasks : tasks.slice(0, Number(limit))
@@ -455,7 +472,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           if (event.key !== 'Tab') return
           const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
             'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href]',
-          )).filter(control => control.getClientRects().length > 0)
+          )).filter(control => control.getClientRects().length > 0 && !control.closest('[inert]'))
           const first = controls[0], last = controls.at(-1)
           if (event.shiftKey && document.activeElement === first) {
             event.preventDefault()
@@ -471,7 +488,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           {editingId === null ? 'Создать задачу' : 'Редактирование задачи'}
         </h2>
 
-        <form onSubmit={handleSubmit} onChange={() => setEditorDirty(true)}>
+        <form inert={pendingTagTaskId !== null} onSubmit={handleSubmit} onChange={() => setEditorDirty(true)}>
           <label>
             Название
             <input
@@ -628,6 +645,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         <div className="form-error" role="alert">
           <p>{error}</p>
 
+          {pendingTagTaskId !== null && <button type="button" disabled={saving} onClick={() => void handleSubmit()}>{saving ? 'Завершаем…' : 'Завершить сохранение'}</button>}
           {conflictTaskId !== null && (
             <button
               type="button"
