@@ -110,7 +110,7 @@
 .project-list .entity-card { grid-template-columns:minmax(0,1fr) auto; padding:18px; gap:16px; }
 .project-summary p { margin:5px 0 0; font-size:13px; color:var(--color-text-secondary); }
 .project-list .entity-card .task-actions { grid-column:2; grid-row:1; }
-.profile-shell { grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.profile-shell { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
 .profile-heading { padding:0; margin-bottom:4px; }
 .profile-eyebrow,.profile-avatar,.profile-section-label { display:none; }
 .profile-heading h2 { margin:0 0 8px; font-size:30px; }

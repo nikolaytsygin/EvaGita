@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { useTheme } from '../hooks/useTheme'
 import UiIcon from './UiIcon'
 import ActionMenu from './ActionMenu'
 import Calendar from './calendar/Calendar'
@@ -15,6 +16,7 @@ const navItems = [['/dashboard', 'Обзор', 'dashboard'], ['/tasks', 'Зад�
 
 export default function AppLayout() {
   const { logout, user } = useAuth()
+  const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -69,6 +71,12 @@ export default function AppLayout() {
           ))}
         </nav>
         <div className="header-actions">
+          <button type="button" className="theme-toggle" role="switch" aria-label="Тёмная тема" aria-checked={theme === 'dark'} title={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'} onClick={toggleTheme}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              {theme === 'dark' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></> : <path d="M20.5 13A8.5 8.5 0 0 1 11 3.5 8.5 8.5 0 1 0 20.5 13Z" />}
+            </svg>
+            <span>{theme === 'dark' ? 'Тёмная' : 'Светлая'}</span>
+          </button>
           <div className="global-search">
           <button className="search-toggle" type="button" aria-label="Открыть поиск задач" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}><Icon name="search" /></button>
           {searchOpen &&           <form className="header-search" role="search" onSubmit={(event: FormEvent<HTMLFormElement>) => {
@@ -83,7 +91,7 @@ export default function AppLayout() {
           <NavLink to="/dashboard" className="brand-link">EvaGita</NavLink>
           <ActionMenu label="Меню аккаунта" className="account-menu" trigger={<span className="avatar-initial">{user?.username?.slice(0, 1).toUpperCase() || 'A'}</span>}>
             <NavLink to="/profile"><Icon name="profile" />Профиль</NavLink>
-            <NavLink to="/settings/appearance"><UiIcon name="settings" />Настройки</NavLink>
+            <NavLink to="/profile"><UiIcon name="settings" />Настройки</NavLink>
             <button type="button" onClick={() => { void handleLogout() }}><UiIcon name="logout" />Выйти</button>
           </ActionMenu>
         </div>

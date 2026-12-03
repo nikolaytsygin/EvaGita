@@ -13,7 +13,6 @@ import TasksPage from './pages/TasksPage'
 import NotificationsPage from './pages/NotificationsPage'
 import ProjectsPage from './pages/ProjectsPage'
 import TagsPage from './pages/TagsPage'
-import AppearancePage from './pages/AppearancePage'
 import ProfilePage from './pages/ProfilePage'
 
 function ProtectedRoute({
@@ -94,8 +93,8 @@ export default function App() {
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/tags" element={<TagsPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/settings" element={<Navigate to="/settings/appearance" replace />} />
-        <Route path="/settings/appearance" element={<AppearancePage />} />
+        <Route path="/settings" element={<Navigate to="/profile" replace />} />
+        <Route path="/settings/appearance" element={<Navigate to="/profile" replace />} />
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
 

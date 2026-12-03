@@ -11,7 +11,7 @@ const pages = [
 ]
 
 for (const pageDefinition of pages) {
-  for (const theme of ['deep-night', 'summer-evening', 'moon-landscape', 'new-day'] as const) {
+  for (const theme of ['dark', 'light'] as const) {
     test(`${pageDefinition.name} ${theme}`, async ({ page }, testInfo) => {
       test.skip(!selectedProjects.has(testInfo.project.name), 'Core page screenshots use 390, 1024 and 1440 reference sizes.')
       await installDashboardMocks(page)

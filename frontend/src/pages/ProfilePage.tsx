@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom'
 import { changePassword, requestEmailChange, requestEmailVerification, updateCurrentUser } from '../api/auth'
 import { useAuth } from '../hooks/useAuth'
 import { emailDeliveryAvailable } from '../emailDelivery'
-import { AppearanceSettings } from './AppearancePage'
 import './profile.css'
 
 function getApiError(error: unknown, fallback: string): string {
@@ -300,7 +299,6 @@ export default function ProfilePage() {
             </div>
           </form>
         </section>
-        <section className="profile-card profile-appearance" aria-label="Оформление"><AppearanceSettings compact /></section>
       </div>
     </main>
   )
