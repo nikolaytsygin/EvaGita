@@ -4,6 +4,7 @@ import com.eva.evagita.config.FlywayPostgresTestConfiguration;
 import com.eva.evagita.model.*;
 import com.eva.evagita.repository.*;
 import com.eva.evagita.security.JwtService;
+import com.eva.evagita.service.TaskSharingService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -124,6 +125,40 @@ class TaskSharingIntegrationTest extends FlywayPostgresTestConfiguration {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM tasks WHERE user_id=? AND title='Must roll back'",Integer.class,owner.getId())).isZero();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE payload LIKE ?",Integer.class,"%Must roll back%")).isZero();
         } finally {
+            tasks.deleteById(task.getId());
+            users.deleteAllById(List.of(owner.getId(),member.getId(),stranger.getId()));
+        }
+    }
+
+    @Test void ownerCanChooseRevocationNoticeAndRepeatedRequestsDoNotDuplicate() throws Exception {
+        UUID id=invite(); accept(id);
+        req("DELETE",base()+"/participants/"+id+"?notify=true",stranger,null).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE event_type='TASK_REVOKED'",Integer.class)).isZero();
+        req("DELETE",base()+"/participants/"+id+"?notify=true",owner,null).andExpect(status().isNoContent());
+        req("DELETE",base()+"/participants/"+id+"?notify=true",owner,null).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE event_type='TASK_REVOKED'",Integer.class)).isEqualTo(1);
+        req("GET","/api/task-sharing/tasks",member,null).andExpect(jsonPath("$.length()").value(0));
+    }
+    @Test void uncheckedNoticeRevokesWithoutMailEvenOnRetry() throws Exception {
+        UUID id=invite(); accept(id);
+        req("DELETE",base()+"/participants/"+id+"?notify=false",owner,null).andExpect(status().isNoContent());
+        req("DELETE",base()+"/participants/"+id+"?notify=true",owner,null).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE event_type='TASK_REVOKED'",Integer.class)).isZero();
+        req("PATCH",base()+"/status",member,"{\"status\":\"DONE\",\"taskVersion\":0}").andExpect(status().isNotFound());
+    }
+
+    @Autowired TaskSharingService sharing;
+    @Test
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void notificationAdmissionFailureRollsBackRevocation() throws Exception {
+        UUID id=invite(); accept(id);
+        jdbc.execute("ALTER TABLE email_outbox ADD CONSTRAINT test_revoke_admission CHECK(event_type <> 'TASK_REVOKED') NOT VALID");
+        try {
+            assertThatThrownBy(() -> sharing.revoke(task.getId(),id,owner,true)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            assertThat(jdbc.queryForObject("SELECT state FROM task_invitations WHERE id=?",String.class,id)).isEqualTo("ACCEPTED");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE event_type='TASK_REVOKED'",Integer.class)).isZero();
+        } finally {
+            jdbc.execute("ALTER TABLE email_outbox DROP CONSTRAINT test_revoke_admission");
             tasks.deleteById(task.getId());
             users.deleteAllById(List.of(owner.getId(),member.getId(),stranger.getId()));
         }

@@ -367,4 +367,23 @@ class EmailOutboxIntegrationTest {
   assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE event_type='TASK_INVITATION' AND status='EXPIRED'",Integer.class)).isEqualTo(1);
  }
 
+ @Test void revocationNoticeUsesEncryptedQueueAndDeliversWithoutCredentials() throws Exception {
+  long taskId=invitationFixture();
+  User owner=users.findById(taskRepository.findById(taskId).orElseThrow().getUser().getId()).orElseThrow();
+  UUID id=jdbc.queryForObject("SELECT id FROM task_invitations WHERE task_id=?",UUID.class,taskId);
+  sharing.revoke(taskId,id,owner,true);
+  assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE event_type='TASK_REVOKED' AND encrypted_payload IS NOT NULL",Integer.class)).isEqualTo(1);
+  try(var receiver=new EmailSmtpReadinessIntegrationTest.Receiver()) {
+   sender.setHost("127.0.0.1");sender.setPort(receiver.port());
+   while(worker.processOne()) { }
+   String raw=receiver.messages.poll(5,TimeUnit.SECONDS);assertThat(raw).isNotNull();
+   var mime=new jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(new Properties()),new java.io.ByteArrayInputStream(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   assertThat(mime.getSubject()).isEqualTo("Доступ к задаче EvaGita отозван");
+   assertThat(mime.getContent().toString()).contains("https://evagita.ru/tasks").doesNotContain("#");
+   assertThat(receiver.messages.poll()).isNull();
+   assertThat(jdbc.queryForObject("SELECT status FROM email_outbox WHERE event_type='TASK_REVOKED'",String.class)).isEqualTo("DELIVERED");
+   assertThat(jdbc.queryForObject("SELECT encrypted_payload IS NULL FROM email_outbox WHERE event_type='TASK_REVOKED'",Boolean.class)).isTrue();
+  }
+ }
+
 }

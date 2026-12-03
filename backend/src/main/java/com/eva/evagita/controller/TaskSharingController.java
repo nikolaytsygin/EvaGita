@@ -32,7 +32,7 @@ public class TaskSharingController {
     @PostMapping("/invitations/{id}/decline") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void decline(@PathVariable UUID id,Authentication auth){sharing.respond(id,false,actor(auth));}
     @DeleteMapping("/tasks/{taskId}/participants/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void revoke(@PathVariable long taskId,@PathVariable UUID id,Authentication auth){sharing.revoke(taskId,id,actor(auth));}
+    public void revoke(@PathVariable long taskId,@PathVariable UUID id,@RequestParam(defaultValue="false") boolean notify,Authentication auth){sharing.revoke(taskId,id,actor(auth),notify);}
     @PatchMapping("/tasks/{taskId}/status") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void status(@PathVariable long taskId,@Valid @RequestBody TaskStatusRequest request,Authentication auth){sharing.status(taskId,request,actor(auth));}
 }

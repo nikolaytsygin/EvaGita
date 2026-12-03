@@ -126,12 +126,12 @@ public class EmailOutboxWorker {
               AND locked_until>clock_timestamp() AND expires_at>clock_timestamp())
             """,Boolean.class,event.id(),event.lease()))) return;
         boolean valid;
-        if (event.type().equals("TASK_INVITATION")) {
+        if (event.type().equals("TASK_INVITATION") || event.type().equals("TASK_REVOKED")) {
             valid = Boolean.TRUE.equals(jdbc.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM task_invitations i JOIN users u ON u.id=i.invited_user_id
-                      WHERE i.invited_user_id=? AND i.delivery_digest=? AND i.state='PENDING'
-                        AND i.expires_at>clock_timestamp() AND u.email_verified AND lower(u.email)=i.email)
-                    """,Boolean.class,event.userId(),event.digest()));
+                      WHERE i.invited_user_id=? AND i.delivery_digest=? AND i.state=?
+                        AND (i.state='REVOKED' OR i.expires_at>clock_timestamp()) AND u.email_verified AND lower(u.email)=i.email)
+                    """,Boolean.class,event.userId(),event.digest(),event.type().equals("TASK_REVOKED") ? "REVOKED" : "PENDING"));
         } else {
             String table = event.type().equals("RECOVERY") ? "password_recovery_tokens" : "email_verification_tokens";
             String eligibility = event.type().equals("RECOVERY")

@@ -7,5 +7,5 @@ export const getSharedTasks = async () => (await client.get<SharedTask[]>('/task
 export const getParticipants = async (id: number) => (await client.get<TaskInvitation[]>(`/task-sharing/tasks/${id}/participants`)).data
 export const inviteParticipant = async (id: number, email: string) => { await client.post(`/task-sharing/tasks/${id}/invitations`, { email }) }
 export const respondToInvitation = async (id: string, accept: boolean) => { await client.post(`/task-sharing/invitations/${id}/${accept ? 'accept' : 'decline'}`) }
-export const revokeParticipant = async (taskId: number, id: string) => { await client.delete(`/task-sharing/tasks/${taskId}/participants/${id}`) }
+export const revokeParticipant = async (taskId: number, id: string, notify = false) => { await client.delete(`/task-sharing/tasks/${taskId}/participants/${id}`, { params: { notify } }) }
 export const changeSharedStatus = async (task: SharedTask, status: TaskStatus) => { await client.patch(`/task-sharing/tasks/${task.id}/status`, { status, taskVersion: task.taskVersion }) }

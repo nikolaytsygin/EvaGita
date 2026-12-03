@@ -95,9 +95,13 @@ public class TaskSharingService {
         if(changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT,"Приглашение истекло или отозвано");
     }
 
-    public void revoke(long taskId, UUID id, User actor) {
+    public void revoke(long taskId, UUID id, User actor, boolean notify) {
         ownerTask(taskId,actor);
-        if(jdbc.update("UPDATE task_invitations SET state='REVOKED' WHERE id=? AND task_id=?",id,taskId)!=1) throw missing();
+        List<String> states=jdbc.queryForList("SELECT state FROM task_invitations WHERE id=? AND task_id=?",String.class,id,taskId);
+        if(states.isEmpty()) throw missing();
+        if(!List.of("PENDING","ACCEPTED").contains(states.getFirst())) return;
+        jdbc.update("UPDATE task_invitations SET state='REVOKED',delivery_digest=NULL WHERE id=? AND task_id=?",id,taskId);
+        if(notify) mail.sendRevocation(id);
     }
 
     public List<SharedTask> shared(User actor) {

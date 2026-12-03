@@ -65,6 +65,26 @@ public class EmailOutbox {
         if (inserted != 1) throw new IllegalStateException("Invitation delivery unavailable");
     }
 
+    /** Same transaction as revocation; repeated DELETE cannot enqueue a second notice. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void sendRevocation(UUID invitationId) {
+        var addresses = jdbc.queryForList("""
+                SELECT i.email FROM task_invitations i JOIN users u ON u.id=i.invited_user_id
+                WHERE i.id=? AND i.state='REVOKED' AND u.email_verified AND lower(u.email)=i.email
+                """, String.class, invitationId);
+        if (addresses.isEmpty()) return;
+        String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(random.generateSeed(32));
+        String digest = EmailVerificationRateLimiter.digest(nonce);
+        UUID id = UUID.randomUUID();
+        String encrypted = encrypt(id, addresses.getFirst() + "\n" + nonce);
+        jdbc.update("UPDATE task_invitations SET delivery_digest=? WHERE id=?", digest, invitationId);
+        jdbc.update("""
+                INSERT INTO email_outbox(id,user_id,event_type,token_digest,encrypted_payload,expires_at)
+                SELECT ?,invited_user_id,'TASK_REVOKED',?,?,clock_timestamp()+interval '7 days'
+                FROM task_invitations WHERE id=? AND state='REVOKED'
+                """, id, digest, encrypted, invitationId);
+    }
+
     private void enqueue(String type, String address, String token) {
         UUID id = UUID.randomUUID();
         String digest = EmailVerificationRateLimiter.digest(token);

@@ -1,6 +1,5 @@
 import { emailDeliveryAvailable } from '../emailDelivery'
 import SharedTasks from '../components/SharedTasks'
-import TaskParticipants from '../components/TaskParticipants'
 import LinkifiedText from '../components/LinkifiedText'
 import HttpUrlInput from '../components/HttpUrlInput'
 import DateInput from '../components/DateInput'
@@ -452,7 +451,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
   return (
     <main className={`tasks-page workspace-page task-workspace${detailTask ? ' task-detail-workspace' : ''}`}>
-      {currentDetail && <TaskRecord task={currentDetail} projectName={projects.find((project) => project.id === currentDetail.projectId)?.name} onEdit={() => handleEdit(currentDetail)} />}
+      {currentDetail && <TaskRecord task={currentDetail} projects={projects} tags={tags} catalogsLoading={projectsLoading || tagsLoading} onSaved={setDetailOverride} onEdit={() => handleEdit(currentDetail)} />}
       {!detailTask && (
       <header className="page-hero">
         <div><h1>{dashboard ? 'Обзор' : 'Задачи'}</h1><p>Управление задачами и сроками</p></div>
@@ -464,7 +463,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         }}>+ Новая задача</button>
       </header>)}
 
-      {currentDetail && <TaskParticipants taskId={currentDetail.id} />}
       {!dashboard && !detailTask && <SharedTasks />}
 
       <dialog ref={dialog} className="task-form-section workspace-card task-editor" aria-labelledby={dialogTitle}

@@ -391,7 +391,7 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
         EXPECTED_CHECKS_BY_NAME.put("email_outbox_status_check",new CheckExpectation(
                 "email_outbox_status_check","email_outbox","status",Set.of("PENDING","PROCESSING","DELIVERED","DEAD","EXPIRED")));
         EXPECTED_CHECKS_BY_NAME.put("email_outbox_event_type_check",new CheckExpectation(
-                "email_outbox_event_type_check","email_outbox","event_type",Set.of("VERIFICATION","RECOVERY","TASK_INVITATION")));
+                "email_outbox_event_type_check","email_outbox","event_type",Set.of("VERIFICATION","RECOVERY","TASK_INVITATION","TASK_REVOKED")));
     }
 
     @Autowired
@@ -403,8 +403,8 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     @Test
     void migratesV1AndValidatesTheCompleteSchema() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("12");
-        assertThat(flyway.info().current().getDescription()).isEqualTo("task invitation email");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("13");
+        assertThat(flyway.info().current().getDescription()).isEqualTo("task revocation email");
 
         Set<String> tables = jdbcTemplate.queryForList(
                 """
@@ -443,7 +443,7 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 Integer.class
         )).isZero();
 
-        assertThat(flyway.info().applied()).hasSize(12);
+        assertThat(flyway.info().applied()).hasSize(13);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history "
                         + "WHERE version = '1' AND success = true",

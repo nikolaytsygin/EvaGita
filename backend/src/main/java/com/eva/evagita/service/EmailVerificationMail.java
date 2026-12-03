@@ -43,6 +43,8 @@ public class EmailVerificationMail {
         switch (type) {
             case "TASK_INVITATION" -> sendLink(email, "/tasks", null, "Приглашение к задаче EvaGita",
                     "Вас пригласили к задаче в EvaGita. Войдите в свой подтверждённый аккаунт и откройте раздел «Со мной поделились», чтобы принять или отклонить приглашение: ", eventId);
+            case "TASK_REVOKED" -> sendLink(email, "/tasks", null, "Доступ к задаче EvaGita отозван",
+                    "Владелец исключил вас из общей задачи. Доступ к ней закрыт. Ваши личные задачи не изменились: ", eventId);
             case "RECOVERY" -> sendLink(email, "/reset-password", token, "Восстановление доступа к EvaGita",
                     "Ссылка для смены пароля действует 30 минут: ", eventId);
             case "VERIFICATION" -> sendLink(email, "/verify-email", token, "Подтверждение адреса EvaGita",
