@@ -108,6 +108,7 @@ export default function DashboardPage() {
       const day = shiftDate(monday, index)
       return <Link key={day} to={`/tasks?dueDateFrom=${day}&dueDateTo=${day}`} aria-current={day === date ? 'date' : undefined} aria-label={`Задачи на ${format(day, { day: 'numeric', month: 'long' })}`}><span>{format(day, { weekday: 'short' })}</span><b>{format(day, { day: 'numeric' })}</b></Link>
     })}</nav>
+    <div className="week-deadline-legend" aria-label="Цвета сроков задач"><span><i className="week-legend-urgent" aria-hidden="true" />Сегодня и просроченные</span><span><i className="week-legend-soon" aria-hidden="true" />Завтра и послезавтра</span><span><i className="week-legend-later" aria-hidden="true" />Через 3 дня и позднее</span><span><i className="week-legend-neutral" aria-hidden="true" />Без срока</span></div>
     {notice && <p className="week-notice" role="status">{notice}</p>}
     {moveError && !moveTask && <div className="week-error" role="alert">{moveError}<button onClick={() => { setMoveError(''); setRetry(value => value + 1) }}>Обновить доску</button></div>}
     {tasksLoading ? <p role="status">Загружаем задачи…</p> : tasksError ? <div className="week-error"><p role="alert">Не удалось загрузить задачи.</p><button onClick={() => setRetry(value => value + 1)}>Повторить</button></div> : <div className="week-board" aria-label="План задач по дням">{columns.map(column => <section key={column.id} className={`week-lane week-lane--${column.id}${dropTarget === column.id ? ' is-drop-target' : ''}`} aria-labelledby={`week-${column.id}`}

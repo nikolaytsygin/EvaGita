@@ -44,9 +44,12 @@ export default function WeekTaskCard({ task, projectName, businessDate, metadata
     if (ref.current) observer.observe(ref.current)
     return () => { live = false; observer.disconnect() }
   }, [task.id, metadataRevision, retry])
+  // Dates are calendar dates from the server, not browser-local timestamps.
+  const daysLeft = task.dueDate ? (Date.parse(task.dueDate + 'T12:00:00Z') - Date.parse(businessDate + 'T12:00:00Z')) / 86_400_000 : null
+  const deadline = daysLeft === null || !Number.isFinite(daysLeft) ? 'neutral' : daysLeft < 1 ? 'urgent' : daysLeft < 3 ? 'soon' : 'later'
   const overdue = !!task.dueDate && task.dueDate < businessDate
   const date = task.dueDate ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(task.dueDate + 'T12:00:00Z')) : 'Без срока'
-  return <article ref={ref} className={`week-task-card${overdue ? ' is-overdue' : ''}`} draggable={!busy} data-task-id={task.id}
+  return <article ref={ref} className={`week-task-card week-task-card--${deadline}${overdue ? ' is-overdue' : ''}`} data-deadline={deadline} draggable={!busy} data-task-id={task.id}
     onDragStart={event => { if (busy) { event.preventDefault(); return }; event.dataTransfer.setData('application/x-evagita-task', String(task.id)); event.dataTransfer.effectAllowed = 'move'; onDrag(task.id) }} onDragEnd={() => onDrag(null)}>
     <div className="week-card-top"><span>{date}{overdue ? ' · просрочено' : ''}</span>
       {access === 'error' ? <button className="week-access-retry" onClick={() => setRetry(value => value + 1)} title="Повторить проверку участников">Доступ: повторить</button> : <span className={`week-access ${access === 'shared' ? 'is-shared' : ''}`} title={access === 'shared' ? 'Есть принявшие приглашение участники задачи' : access === 'pending' ? 'Приглашение ещё не принято' : access === 'loading' ? 'Проверяем участников задачи' : 'У задачи нет активных участников'}><AccessIcon shared={access === 'shared' || access === 'pending'} />{access === 'shared' ? 'Общая' : access === 'pending' ? 'Приглашение' : access === 'loading' ? 'Проверяем…' : 'Личная'}</span>}

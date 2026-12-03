@@ -23,13 +23,23 @@
 .week-lane-head > b { font-size:38px; font-weight:500; color:var(--color-text-muted); line-height:1; }
 .week-lane--today .week-lane-head > b { color:var(--color-primary); }
 .week-lane-list { min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; scrollbar-color:var(--color-border) transparent; scrollbar-gutter:stable; overscroll-behavior:contain; flex:1; padding-right:6px; }
-.week-task-card { border:0; border-top:3px solid color-mix(in srgb,var(--color-info) 50%,var(--color-text-muted)); background:var(--color-surface); border-radius:12px; padding:14px; margin-bottom:10px; min-width:0; }
-.week-lane--today .week-task-card { background:color-mix(in srgb,var(--color-primary) 9%,var(--color-surface)); border-top-color:var(--color-primary); }
-.week-lane .week-task-card.is-overdue { border-top-color:var(--color-warning); }
+/* Deadline hints tint only the surface; text and controls stay fully opaque. */
+.week-task-card { --week-card-bg:var(--color-surface); --week-card-edge:#59666d; --week-card-outline:var(--color-border); --week-card-date:var(--color-text-muted); border:1px solid var(--week-card-outline); border-top:2px solid var(--week-card-edge); background:var(--week-card-bg); border-radius:12px; padding:14px; margin-bottom:10px; min-width:0; }
+.week-task-card--urgent { --week-card-bg:color-mix(in srgb,#b88282 16%,var(--color-surface)); --week-card-edge:#9a7175; --week-card-outline:#b8828233; --week-card-date:#d0a6a6; }
+.week-task-card--soon { --week-card-bg:color-mix(in srgb,#b4a471 12%,var(--color-surface)); --week-card-edge:#8e8564; --week-card-outline:#b4a47129; --week-card-date:#c3b58a; }
+.week-task-card--later { --week-card-bg:color-mix(in srgb,#54ad9d 10%,var(--color-surface)); --week-card-edge:#517e75; --week-card-outline:#54ad9d29; --week-card-date:#8bbfb3; }
+:root[data-theme=light] .week-task-card--urgent { --week-card-bg:color-mix(in srgb,#b88282 8%,var(--color-surface)); --week-card-edge:#b38d8d; --week-card-date:#8c5959; }
+:root[data-theme=light] .week-task-card--soon { --week-card-bg:color-mix(in srgb,#b4a471 9%,var(--color-surface)); --week-card-edge:#a89c75; --week-card-outline:#b4a47133; --week-card-date:#706744; }
+:root[data-theme=light] .week-task-card--later { --week-card-bg:color-mix(in srgb,#54ad9d 7%,var(--color-surface)); --week-card-edge:#79a69c; --week-card-outline:#54ad9d33; --week-card-date:#28695d; }
+:root[data-theme=light] .week-task-card--neutral { --week-card-edge:#aebdc3; }
+.week-deadline-legend { display:flex; flex-wrap:wrap; gap:8px 18px; color:var(--color-text-muted); font-size:11px; }
+.week-deadline-legend > span { display:inline-flex; align-items:center; gap:7px; }
+.week-deadline-legend i { width:11px; height:11px; border-radius:3px; flex:0 0 auto; }
+.week-legend-urgent { background:#b88282; }.week-legend-soon { background:#b4a471; }.week-legend-later { background:#54ad9d; }.week-legend-neutral { background:var(--color-surface); border:1px solid var(--color-text-muted); }
 .week-task-card[draggable=true] { cursor:grab; }
 .week-card-top { display:flex; gap:6px; align-items:center; font-size:11px; color:var(--color-text-muted); margin-bottom:12px; }
 .week-card-top > span:first-child { margin-right:auto; min-width:0; overflow-wrap:anywhere; }
-.week-task-card.is-overdue .week-card-top > span:first-child { color:var(--color-warning); }
+.week-task-card .week-card-top > span:first-child { color:var(--week-card-date); }
 .week-card-top .week-access { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font-size:11px; }
 .week-access svg { width:14px; height:14px; flex:0 0 auto; }
 .week-access.is-shared { color:var(--color-info); }
