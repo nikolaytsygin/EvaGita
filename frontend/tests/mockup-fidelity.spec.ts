@@ -170,7 +170,7 @@ test('project row exposes secondary actions through its overflow menu', async ({
 })
 
 test('task list fits its scroll container and notes use the available sidebar height', async ({ page }) => {
-  await page.goto('/dashboard')
+  await page.goto('/tasks')
   const list = page.getByRole('region', { name: 'Список задач' })
   await expect(list.getByRole('article')).toHaveCount(4)
   await expect(page.locator('.task-completion')).toHaveCount(0)
@@ -191,7 +191,7 @@ test('task list fits its scroll container and notes use the available sidebar he
 })
 
 test('new task modal stays centered and shows the chosen date with compact tags', async ({ page }, testInfo) => {
-  await page.goto('/dashboard')
+  await page.goto('/tasks')
   await page.getByRole('button', { name: '+ Новая задача', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Создать задачу', exact: true })
   await expect(dialog).toBeVisible()
@@ -221,7 +221,7 @@ test('new task modal stays centered and shows the chosen date with compact tags'
 })
 
 
-for (const route of ['/dashboard', '/tasks', '/tasks/1']) {
+for (const route of ['/tasks', '/tasks/1']) {
   for (const mode of route === '/tasks/1' ? ['edit'] : ['create', 'edit']) {
     test(`consistent ${mode} modal on ${route}`, async ({ page }) => {
       await page.goto(route)
@@ -274,7 +274,7 @@ test('expanded form persists resource links and renders safe text links after sa
     }
     await route.fulfill({ json: saved })
   })
-  await page.goto('/dashboard')
+  await page.goto('/tasks')
   await page.getByRole('button', { name: '+ Новая задача', exact: true }).click()
   const editor = page.getByRole('dialog')
   await editor.getByLabel('Название', { exact: true }).fill('План https://plan.example.org/roadmap')

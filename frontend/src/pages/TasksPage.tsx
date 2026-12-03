@@ -76,7 +76,10 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   const [projects, setProjects] = useState<Project[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>([])
-  const [form, setForm] = useState<TaskRequest>(emptyForm)
+  const [form, setForm] = useState<TaskRequest>(() => {
+    const date = searchParams.get('dueDateFrom')
+    return searchParams.get('create') === '1' && date === searchParams.get('dueDateTo') && /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? { ...emptyForm, dueDate: date } : emptyForm
+  })
   const [participantInput, setParticipantInput] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTaskVersion, setEditingTaskVersion] = useState<number | null>(null)

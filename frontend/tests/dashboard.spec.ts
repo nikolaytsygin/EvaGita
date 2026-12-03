@@ -3,7 +3,7 @@ import { installDashboardMocks, tasksFixture } from './dashboard.fixture'
 
 test.beforeEach(async ({ page }) => {
   await installDashboardMocks(page)
-  await page.goto('/dashboard')
+  await page.goto('/tasks')
 })
 
 test('renders the workspace with only calendar and notes beside the task list', async ({ page }) => {
@@ -13,7 +13,7 @@ test('renders the workspace with only calendar and notes beside the task list', 
   await page.getByRole('button', { name: 'Меню аккаунта' }).click()
   await expect(page.getByRole('banner').getByRole('link', { name: 'Профиль' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Задачи', exact: true })).toBeVisible()
   await expect(page.getByText('Всего задач')).toHaveCount(0)
   const tools = page.getByRole('complementary')
   await expect(tools.locator(':scope > section')).toHaveCount(2)
@@ -58,7 +58,7 @@ test('sorts, groups and shares the task limit across routes and reload', async (
   await expect(articles).toHaveCount(10)
 })
 
-test('opens task editing on Dashboard and restores focus after Escape', async ({ page }) => {
+test('opens task editing on Tasks and restores focus after Escape', async ({ page }) => {
   const trigger = page.getByRole('button', { name: /Действия задачи/ }).first()
   await trigger.click()
   await page.getByRole('button', { name: 'Изменить', exact: true }).click()
@@ -66,7 +66,7 @@ test('opens task editing on Dashboard and restores focus after Escape', async ({
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(trigger).toBeFocused()
-  await expect(page).toHaveURL('/dashboard')
+  await expect(page).toHaveURL('/tasks')
 })
 
 test('uses responsive workspace proportions without horizontal overflow', async ({ page }) => {
@@ -79,7 +79,7 @@ test('uses responsive workspace proportions without horizontal overflow', async 
     expect(aside.y).toBeGreaterThanOrEqual(content.y + content.height)
   } else {
     expect(aside.x).toBeGreaterThan(content.x)
-    if (width >= 1200) expect(content.width / aside.width).toBeCloseTo(3, 1)
+    if (width >= 1200) expect(content.width / aside.width).toBeCloseTo(4, 1)
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false)
 })
