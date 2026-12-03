@@ -2,14 +2,12 @@ package com.eva.evagita.controller;
 
 import com.eva.evagita.PostgresIntegrationTest;
 import com.eva.evagita.model.Project;
-import com.eva.evagita.model.Tag;
 import com.eva.evagita.model.Task;
 import com.eva.evagita.model.TaskPriority;
 import com.eva.evagita.model.TaskStatus;
 import com.eva.evagita.model.User;
 import com.eva.evagita.repository.ProjectRepository;
 import com.eva.evagita.repository.NotificationRepository;
-import com.eva.evagita.repository.TagRepository;
 import com.eva.evagita.repository.TaskRepository;
 import com.eva.evagita.repository.UserRepository;
 import com.eva.evagita.security.JwtService;
@@ -55,8 +53,6 @@ class TaskControllerIntegrationTest extends PostgresIntegrationTest {
     @Autowired
     private NotificationRepository notificationRepository;
 
-    @Autowired
-    private TagRepository tagRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -90,8 +86,8 @@ class TaskControllerIntegrationTest extends PostgresIntegrationTest {
         taskRepository.flush();
         projectRepository.deleteAll();
         projectRepository.flush();
-        tagRepository.deleteAll();
-        tagRepository.flush();
+
+
         userRepository.deleteAll();
         userRepository.flush();
 
@@ -472,56 +468,7 @@ class TaskControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.timestamp").exists());
     }
 
-    @Test
-    void shouldFilterTasksByTagThroughRestApi() throws Exception {
-        Tag backendTag = new Tag();
-        backendTag.setName("backend");
-        backendTag.setUser(testUser);
-        backendTag = tagRepository.saveAndFlush(backendTag);
 
-        Tag javaTag = new Tag();
-        javaTag.setName("java");
-        javaTag.setUser(testUser);
-        javaTag = tagRepository.saveAndFlush(javaTag);
-
-        Task backendTask = createTask(
-                "Backend task",
-                testUser
-        );
-        backendTask.getTags().add(backendTag);
-        backendTask = taskRepository.saveAndFlush(backendTask);
-
-        Task javaTask = createTask(
-                "Java task",
-                testUser
-        );
-        javaTask.getTags().add(javaTag);
-        javaTask = taskRepository.saveAndFlush(javaTask);
-
-        Task anotherUsersBackendTask = createTask(
-                "Another user backend task",
-                anotherUser
-        );
-        anotherUsersBackendTask.getTags().add(backendTag);
-        taskRepository.saveAndFlush(anotherUsersBackendTask);
-
-        mockMvc.perform(get("/api/tasks")
-                        .param("tagId", backendTag.getId().toString())
-                        .header(
-                                "Authorization",
-                                "Bearer " + testUserToken
-                        ))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id")
-                        .value(backendTask.getId()))
-                .andExpect(jsonPath("$[0].title")
-                        .value("Backend task"))
-                .andExpect(jsonPath("$[0].tags[0].id")
-                        .value(backendTag.getId().intValue()))
-                .andExpect(jsonPath("$[0].tags[0].name")
-                        .value("backend"));
-    }
 
     @Test
     void shouldGetOwnTaskThroughRestApi() throws Exception {
@@ -1068,125 +1015,17 @@ class TaskControllerIntegrationTest extends PostgresIntegrationTest {
                         .value("Own task in date range"));
     }
 
-    @Test
-    void shouldRejectAddingAnotherUsersTagToOwnTaskThroughRestApi()
-            throws Exception {
-        Task task = createTask("Task for foreign tag", testUser);
-
-        Tag foreignTag = new Tag();
-        foreignTag.setName("another-users-private-tag");
-        foreignTag.setUser(anotherUser);
-        foreignTag = tagRepository.saveAndFlush(foreignTag);
-
-        mockMvc.perform(post(
-                        "/api/tasks/{taskId}/tags/{tagId}",
-                        task.getId(),
-                        foreignTag.getId()
-                )
-                        .header("Authorization", "Bearer " + testUserToken))
-                .andExpect(status().isNotFound());
-
-        Task unchangedTask = taskRepository.findById(task.getId())
-                .orElseThrow();
-
-        assertThat(unchangedTask.getTags()).isEmpty();
-        assertThat(tagRepository.existsById(foreignTag.getId())).isTrue();
-    }
-
-    @Test
-    void shouldReturnNotFoundWhenGettingTagsOfAnotherUsersTask()
-            throws Exception {
-        Task foreignTask = createTask(
-                "Another user's private task",
-                anotherUser
-        );
-
-        mockMvc.perform(get(
-                        "/api/tasks/{taskId}/tags",
-                        foreignTask.getId()
-                )
-                        .header("Authorization", "Bearer " + testUserToken))
-                .andExpect(status().isNotFound());
-
-        assertThat(taskRepository.existsById(foreignTask.getId())).isTrue();
-    }
-
-    @Test
-    void shouldRemoveTaskTagRelationshipWithoutDeletingTagThroughRestApi()
-            throws Exception {
-        Tag tag = new Tag();
-        tag.setName("removable-tag");
-        tag.setUser(testUser);
-        tag = tagRepository.saveAndFlush(tag);
-
-        Task task = createTask("Task with removable tag", testUser);
-        task.getTags().add(tag);
-        task = taskRepository.saveAndFlush(task);
-
-        Long taskId = task.getId();
-        Long tagId = tag.getId();
-
-        mockMvc.perform(delete(
-                        "/api/tasks/{taskId}/tags/{tagId}",
-                        taskId,
-                        tagId
-                )
-                        .header("Authorization", "Bearer " + testUserToken))
-                .andExpect(status().isNoContent());
-
-        Task updatedTask = taskRepository.findById(taskId).orElseThrow();
-
-        assertThat(updatedTask.getTags()).isEmpty();
-        assertThat(tagRepository.existsById(tagId)).isTrue();
-    }
 
 
 
-    @Test
-    void shouldRejectRemovingAnotherUsersTagThroughRestApi()
-            throws Exception {
-        Task task = createTask("Task with own tag", testUser);
 
-        Tag foreignTag = new Tag();
-        foreignTag.setName("foreign-tag-for-removal");
-        foreignTag.setUser(anotherUser);
-        foreignTag = tagRepository.saveAndFlush(foreignTag);
 
-        Long taskId = task.getId();
-        Long tagId = foreignTag.getId();
 
-        mockMvc.perform(delete(
-                        "/api/tasks/{taskId}/tags/{tagId}",
-                        taskId,
-                        tagId
-                )
-                        .header("Authorization", "Bearer " + testUserToken))
-                .andExpect(status().isNotFound());
 
-        assertThat(taskRepository.existsById(taskId)).isTrue();
-        assertThat(tagRepository.existsById(tagId)).isTrue();
-        assertThat(taskRepository.findById(taskId)
-                .orElseThrow()
-                .getTags()).isEmpty();
-    }
 
-    @Test
-    void shouldReturnNotFoundWhenRemovingNonexistentTagFromTask()
-            throws Exception {
-        Task task = createTask("Task for nonexistent tag", testUser);
-        Long taskId = task.getId();
-        Long nonexistentTagId = Long.MAX_VALUE;
 
-        mockMvc.perform(delete(
-                        "/api/tasks/{taskId}/tags/{tagId}",
-                        taskId,
-                        nonexistentTagId
-                )
-                        .header("Authorization", "Bearer " + testUserToken))
-                .andExpect(status().isNotFound());
 
-        assertThat(taskRepository.existsById(taskId)).isTrue();
-    }
+
 
 
 

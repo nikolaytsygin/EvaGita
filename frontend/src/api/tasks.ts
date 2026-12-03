@@ -77,17 +77,3 @@ export const getTaskStatusStatistics =
 
     return response.data
   }
-
-export const addTagToTask = async (
-  taskId: number,
-  tagId: number
-): Promise<void> => {
-  await client.post(`/tasks/${taskId}/tags/${tagId}`)
-}
-
-export const removeTagFromTask = async (
-  taskId: number,
-  tagId: number
-): Promise<void> => {
-  await client.delete(`/tasks/${taskId}/tags/${tagId}`)
-}

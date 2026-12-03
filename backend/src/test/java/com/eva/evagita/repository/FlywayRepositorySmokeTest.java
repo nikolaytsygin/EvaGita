@@ -4,7 +4,6 @@ import com.eva.evagita.config.FlywayPostgresTestConfiguration;
 import com.eva.evagita.model.Notification;
 import com.eva.evagita.model.NotificationType;
 import com.eva.evagita.model.Project;
-import com.eva.evagita.model.Tag;
 import com.eva.evagita.model.Task;
 import com.eva.evagita.model.TaskPriority;
 import com.eva.evagita.model.TaskStatus;
@@ -56,8 +55,6 @@ class FlywayRepositorySmokeTest extends FlywayPostgresTestConfiguration {
     @Autowired
     private ProjectRepository projectRepository;
 
-    @Autowired
-    private TagRepository tagRepository;
 
     @Autowired
     private TaskRepository taskRepository;
@@ -116,70 +113,9 @@ class FlywayRepositorySmokeTest extends FlywayPostgresTestConfiguration {
         assertThat(found.getUpdatedAt()).isNotNull();
     }
 
-    @Test
-    void persistsAndReadsTagAndEnforcesPerUserUniquenessOnFlywaySchema() {
-        User user = saveUser("tag-owner", "tag-owner@example.com");
-        Tag tag = new Tag();
-        tag.setName("flyway-tag");
-        tag.setUser(user);
 
-        Tag saved = tagRepository.saveAndFlush(tag);
 
-        assertThat(tagRepository.findByNameAndUser("flyway-tag", user))
-                .isPresent()
-                .get()
-                .satisfies(found -> {
-                    assertThat(found.getId()).isEqualTo(saved.getId());
-                    assertThat(found.getUser().getId()).isEqualTo(user.getId());
-                });
 
-        Tag duplicate = new Tag();
-        duplicate.setName("flyway-tag");
-        duplicate.setUser(user);
-
-        assertThatThrownBy(() -> tagRepository.saveAndFlush(duplicate))
-                .isInstanceOf(DataIntegrityViolationException.class);
-    }
-
-    @Test
-    void persistsTaskWithOwnerProjectTagAndEnumsOnFlywaySchema() {
-        User user = saveUser("task-owner", "task-owner@example.com");
-
-        Project project = new Project();
-        project.setName("Task project");
-        project.setUser(user);
-        projectRepository.saveAndFlush(project);
-
-        Tag tag = new Tag();
-        tag.setName("task-tag");
-        tag.setUser(user);
-        tagRepository.saveAndFlush(tag);
-
-        Task task = new Task();
-        task.setTitle("Migrated task");
-        task.setDescription("Task with all mapped relations");
-        task.setStatus(TaskStatus.IN_PROGRESS);
-        task.setPriority(TaskPriority.HIGH);
-        task.setDueDate(LocalDate.of(2026, 11, 4));
-        task.setUser(user);
-        task.setProject(project);
-        task.getTags().add(tag);
-
-        Task saved = taskRepository.saveAndFlush(task);
-
-        Task found = taskRepository.findAllByUser(user).stream()
-                .filter(candidate -> candidate.getId().equals(saved.getId()))
-                .findFirst()
-                .orElseThrow();
-
-        assertThat(found.getStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
-        assertThat(found.getPriority()).isEqualTo(TaskPriority.HIGH);
-        assertThat(found.getUser().getId()).isEqualTo(user.getId());
-        assertThat(found.getProject().getId()).isEqualTo(project.getId());
-        assertThat(found.getTags())
-                .extracting(Tag::getId)
-                .containsExactly(tag.getId());
-    }
 
     @Test
     void persistsAndReadsNotificationWithOwnerOnFlywaySchema() {

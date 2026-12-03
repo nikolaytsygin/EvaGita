@@ -52,7 +52,6 @@ EvaGita — task management platform в стиле современных produc
 - приоритеты;
 - сроки выполнения;
 - проекты;
-- теги;
 - поиск;
 - фильтрация;
 - dashboard;
@@ -473,7 +472,6 @@ REST API использует versioned prefix:
 - `/users`
 - `/tasks`
 - `/projects`
-- `/tags`
 - `/notifications`
 - `/analytics`
 

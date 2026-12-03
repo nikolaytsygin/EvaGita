@@ -5,7 +5,6 @@ import com.eva.evagita.model.Project;
 import com.eva.evagita.model.User;
 import com.eva.evagita.repository.NotificationRepository;
 import com.eva.evagita.repository.ProjectRepository;
-import com.eva.evagita.repository.TagRepository;
 import com.eva.evagita.repository.TaskRepository;
 import com.eva.evagita.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,8 +38,6 @@ class ProjectSecurityIntegrationTest extends PostgresIntegrationTest {
     @Autowired
     private TaskRepository taskRepository;
 
-    @Autowired
-    private TagRepository tagRepository;
 
     @Autowired
     private NotificationRepository notificationRepository;
@@ -67,8 +64,8 @@ class ProjectSecurityIntegrationTest extends PostgresIntegrationTest {
         taskRepository.flush();
         projectRepository.deleteAll();
         projectRepository.flush();
-        tagRepository.deleteAll();
-        tagRepository.flush();
+
+
         notificationRepository.deleteAll();
         notificationRepository.flush();
         userRepository.deleteAll();

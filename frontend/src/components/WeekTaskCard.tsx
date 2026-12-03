@@ -58,7 +58,6 @@ export default function WeekTaskCard({ task, projectName, businessDate, metadata
     <h3><Link to={`/tasks/${task.id}`} draggable={false}>{task.title}</Link></h3>
     <div className="week-card-status"><span className={`week-status week-status--${task.status.toLowerCase()}`}>{statuses[task.status]}</span><span className={`week-priority week-priority--${task.priority.toLowerCase()}`}><i aria-hidden="true" />{priorities[task.priority]}</span></div>
     <div className="week-card-associations">{task.projectId ? projectName ? <Link className="week-project" to={`/projects/${task.projectId}`}>{projectName}</Link> : <span className="week-project">Проект недоступен</span> : <span className="week-project">Без проекта</span>}
-      <span className="week-tags">{task.tags.map(tag => <Link key={tag.id} to={`/tasks?tagId=${tag.id}`}><span>#</span>{tag.name}</Link>)}</span>
     </div>
   </article>
 }

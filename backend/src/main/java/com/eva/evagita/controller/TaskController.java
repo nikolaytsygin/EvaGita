@@ -4,7 +4,6 @@ import com.eva.evagita.dto.TaskRequest;
 import com.eva.evagita.dto.TaskResponse;
 import com.eva.evagita.dto.TaskStatusStatisticsResponse;
 import com.eva.evagita.exception.UserNotFoundException;
-import com.eva.evagita.model.Tag;
 import com.eva.evagita.model.Task;
 import com.eva.evagita.model.TaskStatus;
 import com.eva.evagita.model.TaskPriority;
@@ -44,7 +43,6 @@ public class TaskController {
             @RequestParam(required = false) TaskStatus status,
             @RequestParam(required = false) TaskPriority priority,
             @RequestParam(required = false) Long projectId,
-            @RequestParam(required = false) Long tagId,
             @RequestParam(required = false) LocalDate dueDateFrom,
             @RequestParam(required = false) LocalDate dueDateTo
     ) {
@@ -58,7 +56,6 @@ public class TaskController {
         if (status != null
                 || priority != null
                 || projectId != null
-                || tagId != null
                 || dueDateFrom != null
                 || dueDateTo != null) {
 
@@ -66,7 +63,6 @@ public class TaskController {
                     status,
                     priority,
                     projectId,
-                    tagId,
                     dueDateFrom,
                     dueDateTo,
                     currentUser
@@ -179,46 +175,6 @@ public class TaskController {
         ));
     }
 
-    @PostMapping("/{taskId}/tags/{tagId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void addTagToTask(
-            @PathVariable Long taskId,
-            @PathVariable Long tagId
-    ) {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        User currentUser = getCurrentUser(authentication);
-
-        taskService.addTagToTask(taskId, tagId, currentUser);
-    }
-
-    @GetMapping("/{taskId}/tags")
-    public List<Tag> getTaskTags(
-            @PathVariable Long taskId
-    ) {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        User currentUser = getCurrentUser(authentication);
-
-        return taskService.getTaskTags(taskId, currentUser);
-    }
-
-    @DeleteMapping("/{taskId}/tags/{tagId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeTagFromTask(
-            @PathVariable Long taskId,
-            @PathVariable Long tagId
-    ) {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        User currentUser = getCurrentUser(authentication);
-
-        taskService.removeTagFromTask(taskId, tagId, currentUser);
-    }
-
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteTask(@PathVariable Long id) {
@@ -273,7 +229,6 @@ public class TaskController {
             response.setProjectId(task.getProject().getId());
         }
 
-        response.setTags(task.getTags());
 
         response.setCreatedAt(task.getCreatedAt());
         response.setUpdatedAt(task.getUpdatedAt());

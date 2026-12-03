@@ -19,7 +19,6 @@ import com.eva.evagita.model.User;
 import com.eva.evagita.repository.UserRepository;
 import com.eva.evagita.repository.NotificationRepository;
 import com.eva.evagita.repository.ProjectRepository;
-import com.eva.evagita.repository.TagRepository;
 import com.eva.evagita.repository.TaskRepository;
 
 import javax.crypto.SecretKey;
@@ -68,8 +67,6 @@ class JwtAuthenticationIntegrationTest extends com.eva.evagita.EmailRegistration
     @Autowired
     private ProjectRepository projectRepository;
 
-    @Autowired
-    private TagRepository tagRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -90,8 +87,8 @@ class JwtAuthenticationIntegrationTest extends com.eva.evagita.EmailRegistration
         taskRepository.flush();
         projectRepository.deleteAll();
         projectRepository.flush();
-        tagRepository.deleteAll();
-        tagRepository.flush();
+
+
         userRepository.deleteAll();
         userRepository.flush();
         testUser = userRepository.save(new User(

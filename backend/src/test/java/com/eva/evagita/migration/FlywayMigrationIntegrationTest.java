@@ -47,28 +47,25 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     }
 
     private static final Set<String> EXPECTED_TABLES = new java.util.HashSet<>(Set.of(
-            "users", "projects", "tags", "tasks", "task_tags", "notifications", "daily_notes", "outbox_events", "email_verification_tokens", "password_recovery_tokens"
+            "users", "projects", "tasks", "notifications", "daily_notes", "outbox_events", "email_verification_tokens", "password_recovery_tokens"
     ));
 
     private static final Set<String> EXPECTED_FOREIGN_KEYS = new java.util.HashSet<>(Set.of(
             "fk9y21adhxn0ayjhfocscqox7bh",
             "fkhswfwa3ga88vxv1pmboss6jhm",
-            "fk_tags_user",
-            "fk7xi1reghkj37gqwlr1ujxrxll",
-            "fkeiqe3k9ent7icelm1cihqn164",
             "fk_tasks_user",
             "fksfhn82y57i3k9uxww1s007acc", "fk_daily_notes_user", "email_verification_tokens_user_id_fkey", "password_recovery_tokens_user_id_fkey"
     ));
 
     private static final Set<String> EXPECTED_PRIMARY_KEYS = new java.util.HashSet<>(Set.of(
-            "users_pkey", "projects_pkey", "tags_pkey", "tasks_pkey",
-            "task_tags_pkey", "notifications_pkey", "daily_notes_pkey", "outbox_events_pkey", "email_verification_tokens_pkey", "password_recovery_tokens_pkey"
+            "users_pkey", "projects_pkey", "tasks_pkey",
+            "notifications_pkey", "daily_notes_pkey", "outbox_events_pkey", "email_verification_tokens_pkey", "password_recovery_tokens_pkey"
     ));
 
     private static final Set<String> EXPECTED_UNIQUES = new java.util.HashSet<>(Set.of(
             "uk6dotkott2kjsp8vw4d0m25fb7",
             "ukr43af9ap4edm43mmtq01oddj6",
-            "uk_tag_user_name", "daily_notes_user_id_key", "email_verification_tokens_digest_key", "password_recovery_tokens_digest_key"
+            "daily_notes_user_id_key", "email_verification_tokens_digest_key", "password_recovery_tokens_digest_key"
     ));
 
     private static final Set<String> EXPECTED_CHECKS = new java.util.HashSet<>(Set.of(
@@ -77,13 +74,13 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     ));
 
     private static final Set<String> EXPECTED_IDENTITY_SEQUENCES = Set.of(
-            "users_id_seq", "projects_id_seq", "tags_id_seq",
+            "users_id_seq", "projects_id_seq",
             "tasks_id_seq", "notifications_id_seq", "daily_notes_id_seq"
     );
 
     private static final Set<String> EXPECTED_INDEXES = new java.util.HashSet<>(Set.of(
-            "users_pkey", "projects_pkey", "tags_pkey", "uk_tag_user_name",
-            "tasks_pkey", "task_tags_pkey", "notifications_pkey",
+            "users_pkey", "projects_pkey",
+            "tasks_pkey", "notifications_pkey",
             "uk6dotkott2kjsp8vw4d0m25fb7", "ukr43af9ap4edm43mmtq01oddj6",
             "ux_notifications_event_id", "ux_notifications_overdue_cycle_key",
             "daily_notes_pkey", "daily_notes_user_id_key", "outbox_events_pkey",
@@ -126,13 +123,6 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                     Map.entry("updated_at", requiredColumn("timestamp(6) without time zone")),
                     Map.entry("user_id", requiredColumn("bigint"))
             ),
-            "tags", Map.ofEntries(
-                    Map.entry("id", identityColumn("bigint")),
-                    Map.entry("color", nullableColumn("character varying(7)")),
-                    Map.entry("description", nullableColumn("text")),
-                    Map.entry("name", requiredColumn("character varying(255)")),
-                    Map.entry("user_id", requiredColumn("bigint"))
-            ),
             "tasks", Map.ofEntries(
                     Map.entry("video_conference_url", nullableColumn("character varying(2048)")),
                     Map.entry("file_url", nullableColumn("character varying(2048)")),
@@ -148,10 +138,6 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                     Map.entry("user_id", requiredColumn("bigint")),
                     Map.entry("overdue_cycle_version", columnWithDefault("bigint", "0")),
                     Map.entry("task_version", columnWithDefault("bigint", "0"))
-            ),
-            "task_tags", Map.ofEntries(
-                    Map.entry("task_id", requiredColumn("bigint")),
-                    Map.entry("tag_id", requiredColumn("bigint"))
             ),
             "notifications", Map.ofEntries(
                     Map.entry("id", identityColumn("bigint")),
@@ -194,7 +180,6 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     private static final Map<String, String> EXPECTED_SEQUENCE_OWNERS = Map.of(
             "users.id", "public.users_id_seq",
             "projects.id", "public.projects_id_seq",
-            "tags.id", "public.tags_id_seq",
             "tasks.id", "public.tasks_id_seq",
             "notifications.id", "public.notifications_id_seq"
             , "daily_notes.id", "public.daily_notes_id_seq"
@@ -211,15 +196,6 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
             new ForeignKeyDefinition(
                     "fkhswfwa3ga88vxv1pmboss6jhm", "projects", "user_id",
                     "users", "id", "NO ACTION", "NO ACTION"),
-            new ForeignKeyDefinition(
-                    "fk_tags_user", "tags", "user_id",
-                    "users", "id", "NO ACTION", "NO ACTION"),
-            new ForeignKeyDefinition(
-                    "fk7xi1reghkj37gqwlr1ujxrxll", "task_tags", "task_id",
-                    "tasks", "id", "NO ACTION", "NO ACTION"),
-            new ForeignKeyDefinition(
-                    "fkeiqe3k9ent7icelm1cihqn164", "task_tags", "tag_id",
-                    "tags", "id", "NO ACTION", "NO ACTION"),
             new ForeignKeyDefinition(
                     "fk_tasks_user", "tasks", "user_id",
                     "users", "id", "NO ACTION", "NO ACTION"),
@@ -242,12 +218,7 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                     true, false, List.of("digest")),
             new IndexDefinition("users_pkey", "users", true, true, List.of("id")),
             new IndexDefinition("projects_pkey", "projects", true, true, List.of("id")),
-            new IndexDefinition("tags_pkey", "tags", true, true, List.of("id")),
-            new IndexDefinition("uk_tag_user_name", "tags", true, false,
-                    List.of("user_id", "name")),
             new IndexDefinition("tasks_pkey", "tasks", true, true, List.of("id")),
-            new IndexDefinition("task_tags_pkey", "task_tags", true, true,
-                    List.of("task_id", "tag_id")),
             new IndexDefinition("notifications_pkey", "notifications", true, true,
                     List.of("id")),
             new IndexDefinition("uk6dotkott2kjsp8vw4d0m25fb7", "users", true, false,
@@ -403,8 +374,8 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
     @Test
     void migratesV1AndValidatesTheCompleteSchema() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("13");
-        assertThat(flyway.info().current().getDescription()).isEqualTo("task revocation email");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("14");
+        assertThat(flyway.info().current().getDescription()).isEqualTo("remove tags");
 
         Set<String> tables = jdbcTemplate.queryForList(
                 """
@@ -425,7 +396,7 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 "SELECT COUNT(*) FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND is_identity = 'YES'",
                 Integer.class
-        )).isEqualTo(6);
+        )).isEqualTo(5);
 
         assertColumnDefinitions();
         assertIdentityDefinitions();
@@ -443,7 +414,7 @@ class FlywayMigrationIntegrationTest extends FlywayPostgresTestConfiguration {
                 Integer.class
         )).isZero();
 
-        assertThat(flyway.info().applied()).hasSize(13);
+        assertThat(flyway.info().applied()).hasSize(14);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history "
                         + "WHERE version = '1' AND success = true",

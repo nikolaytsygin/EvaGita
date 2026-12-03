@@ -6,8 +6,8 @@ for (const width of [1440, 1366, 1024, 360]) for (const theme of ['dark', 'light
   await installDashboardMocks(page)
   await page.goto('/tasks/1')
   const row = page.getByRole('definition').filter({ has: page.locator('.detail-value') })
-  await expect(page.locator('.detail-properties .detail-value')).toHaveCount(5)
-  expect(await row.count()).toBe(5)
+  await expect(page.locator('.detail-properties .detail-value')).toHaveCount(4)
+  expect(await row.count()).toBe(4)
   const boxes = await page.locator('.detail-properties .detail-value').evaluateAll(elements => elements.map(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }))
   const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
   expect(spread(boxes.map(r => r.w))).toBeLessThan(1); expect(spread(boxes.map(r => r.h))).toBeLessThan(1)
@@ -16,7 +16,7 @@ for (const width of [1440, 1366, 1024, 360]) for (const theme of ['dark', 'light
     expect(spread(boxes.slice(1).map((r, i) => r.x - boxes[i].x - boxes[i].w))).toBeLessThan(1)
   }
   await page.screenshot({ path: info.outputPath('property-row.png'), fullPage: true })
-  for (const name of ['статус', 'срок', 'приоритет', 'проект', 'теги']) {
+  for (const name of ['статус', 'срок', 'приоритет', 'проект']) {
     await page.getByRole('button', { name: `Изменить: ${name}`, exact: true }).click()
     const picker = page.locator('.detail-picker'); await expect(picker).toBeVisible()
     const box = await picker.boundingBox(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(width)

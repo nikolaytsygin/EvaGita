@@ -4,8 +4,6 @@ import com.eva.evagita.model.Task;
 import com.eva.evagita.model.TaskPriority;
 import com.eva.evagita.model.TaskStatus;
 import com.eva.evagita.model.User;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.JoinType;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
@@ -19,7 +17,6 @@ public final class TaskSpecification {
             TaskStatus status,
             TaskPriority priority,
             Long projectId,
-            Long tagId,
             LocalDate dueDateFrom,
             LocalDate dueDateTo,
             User user
@@ -38,9 +35,6 @@ public final class TaskSpecification {
             specification = specification.and(hasProject(projectId));
         }
 
-        if (tagId != null) {
-            specification = specification.and(hasTag(tagId));
-        }
 
         if (dueDateFrom != null) {
             specification = specification.and(dueDateFrom(dueDateFrom));
@@ -74,19 +68,6 @@ public final class TaskSpecification {
                         root.get("project").get("id"),
                         projectId
                 );
-    }
-
-    private static Specification<Task> hasTag(Long tagId) {
-        return (root, query, criteriaBuilder) -> {
-            Join<Task, ?> tags = root.join("tags", JoinType.INNER);
-
-            query.distinct(true);
-
-            return criteriaBuilder.equal(
-                    tags.get("id"),
-                    tagId
-            );
-        };
     }
 
     private static Specification<Task> dueDateFrom(LocalDate dueDateFrom) {

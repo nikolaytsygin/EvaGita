@@ -19,7 +19,6 @@ for (const [width, height] of [[1366, 768], [1280, 800], [360, 800]]) {
       expect(await first.locator('h3').evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)
       const colors = await Promise.all([1, 2, 3].map(id => page.locator(`[data-task-id="${id}"] .week-priority`).evaluate(e => getComputedStyle(e).color)))
       expect(colors).toEqual(theme === 'dark' ? ['rgb(228, 156, 156)', 'rgb(225, 199, 123)', 'rgb(131, 200, 164)'] : ['rgb(164, 63, 69)', 'rgb(128, 101, 20)', 'rgb(32, 114, 77)'])
-      await expect(first.getByRole('link', { name: '#важное', exact: true })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (width >= 900) {
         expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true)

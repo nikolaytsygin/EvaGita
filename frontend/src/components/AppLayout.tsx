@@ -10,9 +10,9 @@ import { getDashboard } from '../api/dashboard'
 import '../pages/dashboard.css'
 import { getUnreadNotificationsCount } from '../api/notifications'
 
-type IconName = 'dashboard' | 'tasks' | 'projects' | 'tags' | 'notifications' | 'search' | 'profile'
-function Icon({ name }: { name: IconName }) { const paths: Record<IconName, string> = { dashboard: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', tasks: 'M5 5h14M5 12h14M5 19h9M3 5h.01M3 12h.01M3 19h.01', projects: 'M4 6h6l2 2h8v10H4z', tags: 'M4 5h7l8 8-6 6-9-9zM8 9h.01', notifications: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4', search: 'm20 20-4.5-4.5M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z', profile: 'M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' }; return <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg> }
-const navItems = [['/dashboard', 'Обзор', 'dashboard'], ['/tasks', 'Задачи', 'tasks'], ['/projects', 'Проекты', 'projects'], ['/tags', 'Теги', 'tags'], ['/notifications', 'Уведомления', 'notifications']] as const
+type IconName = 'dashboard' | 'tasks' | 'projects' | 'notifications' | 'search' | 'profile'
+function Icon({ name }: { name: IconName }) { const paths: Record<IconName, string> = { dashboard: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', tasks: 'M5 5h14M5 12h14M5 19h9M3 5h.01M3 12h.01M3 19h.01', projects: 'M4 6h6l2 2h8v10H4z', notifications: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4', search: 'm20 20-4.5-4.5M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z', profile: 'M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' }; return <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg> }
+const navItems = [['/dashboard', 'Обзор', 'dashboard'], ['/tasks', 'Задачи', 'tasks'], ['/projects', 'Проекты', 'projects'], ['/notifications', 'Уведомления', 'notifications']] as const
 
 export default function AppLayout() {
   const { logout, user } = useAuth()

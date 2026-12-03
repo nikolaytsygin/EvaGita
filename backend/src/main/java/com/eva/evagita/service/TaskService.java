@@ -1,6 +1,5 @@
 package com.eva.evagita.service;
 
-import com.eva.evagita.model.Tag;
 import com.eva.evagita.model.Task;
 import com.eva.evagita.model.TaskStatus;
 import com.eva.evagita.model.TaskPriority;
@@ -25,7 +24,6 @@ public interface TaskService {
 
     List<Task> getTasksByProject(Long projectId, User user);
 
-    List<Task> getTasksByTag(Long tagId, User user);
 
     List<Task> getTasksByStatus(TaskStatus status, User user);
 
@@ -41,7 +39,6 @@ public interface TaskService {
             TaskStatus status,
             TaskPriority priority,
             Long projectId,
-            Long tagId,
             LocalDate dueDateFrom,
             LocalDate dueDateTo,
             User user
@@ -60,11 +57,8 @@ public interface TaskService {
 
     com.eva.evagita.model.Project getProjectForUser(Long projectId, User user);
 
-    void addTagToTask(Long taskId, Long tagId, User user);
 
-    List<Tag> getTaskTags(Long taskId, User user);
 
-    void removeTagFromTask(Long taskId, Long tagId, User user);
 
     void deleteTask(Long id, User user);
 }

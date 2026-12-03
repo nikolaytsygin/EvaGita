@@ -19,47 +19,36 @@ import java.util.Optional;
 
 public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificationExecutor<Task> {
 
-    @EntityGraph(attributePaths = {"tags", "project"})
+    @EntityGraph(attributePaths = {"project"})
     List<Task> findAllByUser(User user);
 
-    @EntityGraph(attributePaths = "tags")
     List<Task> findAllByUserAndProject_Id(User user, Long projectId);
 
-    @EntityGraph(attributePaths = "tags")
-    List<Task> findAllByUserAndTags_Id(User user, Long tagId);
 
-    @EntityGraph(attributePaths = "tags")
     List<Task> findAllByUserAndStatus(User user, TaskStatus status);
 
-    @EntityGraph(attributePaths = "tags")
     List<Task> findAllByUserAndPriority(User user, TaskPriority priority);
 
-    @EntityGraph(attributePaths = "tags")
     List<Task> findAllByUserAndDueDateGreaterThanEqual(
             User user,
             LocalDate dueDateFrom
     );
 
-    @EntityGraph(attributePaths = "tags")
     List<Task> findAllByUserAndDueDateLessThanEqual(
             User user,
             LocalDate dueDateTo
     );
 
-    @EntityGraph(attributePaths = "tags")
     List<Task> findAllByUserAndDueDateBetween(
             User user,
             LocalDate dueDateFrom,
             LocalDate dueDateTo
     );
 
-    @EntityGraph(attributePaths = "tags")
     List<Task> findAllByUserAndTitleContainingIgnoreCase(User user, String title);
 
-    @EntityGraph(attributePaths = "tags")
     List<Task> findAllByUserAndDescriptionContainingIgnoreCase(User user, String description);
 
-    @EntityGraph(attributePaths = "tags")
     Optional<Task> findByIdAndUser(Long id, User user);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -67,7 +56,7 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
     Optional<Task> findByIdForUpdate(@Param("id") Long id);
 
     @Override
-    @EntityGraph(attributePaths = {"tags", "project"})
+    @EntityGraph(attributePaths = {"project"})
     List<Task> findAll(
             org.springframework.data.jpa.domain.Specification<Task> specification
     );
@@ -94,7 +83,7 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
                                     org.springframework.data.domain.Pageable pageable);
 
 
-    @EntityGraph(attributePaths = {"tags", "project"})
+    @EntityGraph(attributePaths = {"project"})
     List<Task> findAllByDueDateBeforeAndStatusNot(
             LocalDate dueDate,
             TaskStatus status

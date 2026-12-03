@@ -47,7 +47,6 @@ class TaskServiceImplTest {
         taskService = new TaskServiceImpl(
                 taskRepository,
                 null,
-                null,
                 taskEventProducer,
                 new BusinessClock(
                         Clock.fixed(

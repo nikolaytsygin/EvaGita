@@ -50,7 +50,6 @@ test('creation includes participant addresses in the same API request', async ({
     if (route.request().method() === 'POST') { expect(route.request().postDataJSON().participantEmails).toEqual(['one@example.test', 'two@example.test']); await route.fulfill({ status: 201, json: { id: 98 } }); return }
     await route.fallback()
   })
-  await page.route('**/api/tasks/98/tags', route => route.fulfill({ json: [] }))
   await page.goto('/tasks')
   await page.getByRole('button', { name: '+ Новая задача', exact: true }).click()
   const dialog = page.getByRole('dialog')

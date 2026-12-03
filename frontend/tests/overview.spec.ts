@@ -24,7 +24,6 @@ test('card displays actual project, hashtag and accepted participants only', asy
   const first = page.locator('[data-task-id="1"]')
   await expect(first.getByText('Общая', { exact: true })).toBeVisible()
   await expect(first.getByRole('link', { name: 'EvaGita', exact: true })).toHaveAttribute('href', '/projects/1')
-  await expect(first.getByRole('link', { name: '#важное', exact: true })).toHaveAttribute('href', '/tasks?tagId=1')
   await expect(page.locator('[data-task-id="2"]').getByText('Личная', { exact: true })).toBeVisible()
 })
 
@@ -78,13 +77,12 @@ test('task failure does not invent an empty plan or hide aggregate data', async 
   await expect(page.getByRole('region', { name: 'Сводка задач' })).toBeVisible()
 })
 
-test('keyboard move submits version and preserves other fields and tags', async ({ page }) => {
+test('keyboard move submits version and preserves other fields', async ({ page }) => {
   let changed = false
   await page.route('**/api/tasks', route => route.fulfill({ json: tasksFixture.map(t => t.id === 1 && changed ? { ...t, dueDate: '2026-11-08', taskVersion: 2 } : t) }))
   await page.route('**/api/tasks/1', route => {
     const request = route.request().postDataJSON()
     expect(request).toMatchObject({ title: tasksFixture[0].title, description: tasksFixture[0].description, dueDate: '2026-11-08', taskVersion: 1, projectId: 1, status: 'IN_PROGRESS', priority: 'HIGH' })
-    expect(request.tags).toBeUndefined()
     changed = true
     return route.fulfill({ json: { ...tasksFixture[0], ...request, taskVersion: 2 } })
   })

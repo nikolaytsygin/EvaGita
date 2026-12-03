@@ -17,6 +17,13 @@ import java.time.LocalDateTime;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler({org.springframework.web.servlet.resource.NoResourceFoundException.class,
+            org.springframework.web.servlet.NoHandlerFoundException.class})
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse handleMissingRoute(Exception exception) {
+        return new ErrorResponse(404, "Not Found", "Resource not found", LocalDateTime.now());
+    }
+
     @ExceptionHandler(DailyNotesVersionConflictException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleDailyNotesConflict(DailyNotesVersionConflictException exception) {
@@ -56,17 +63,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ProjectNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ErrorResponse handleProjectNotFound(ProjectNotFoundException exception) {
-        return new ErrorResponse(
-                HttpStatus.NOT_FOUND.value(),
-                HttpStatus.NOT_FOUND.getReasonPhrase(),
-                exception.getMessage(),
-                LocalDateTime.now()
-        );
-    }
-
-    @ExceptionHandler(TagNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponse handleTagNotFound(TagNotFoundException exception) {
         return new ErrorResponse(
                 HttpStatus.NOT_FOUND.value(),
                 HttpStatus.NOT_FOUND.getReasonPhrase(),

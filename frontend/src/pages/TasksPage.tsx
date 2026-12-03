@@ -11,12 +11,6 @@ import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom
 import { isAxiosError } from 'axios'
 import { useAuth } from '../hooks/useAuth'
 import { getProjects } from '../api/projects'
-import { getTags } from '../api/tags'
-import {
-  addTagToTask,
-  getTaskTags,
-  removeTagFromTask,
-} from '../api/taskTags'
 import type { FormEvent } from 'react'
 import {
   createTask,
@@ -33,7 +27,6 @@ import type {
   TaskStatus,
 } from '../types/task'
 import type { Project } from '../types/project'
-import type { Tag } from '../types/tag'
 
 const statusLabels: Record<TaskStatus, string> = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Выполнено' }
 const priorityLabels: Record<TaskPriority, string> = { LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий' }
@@ -73,8 +66,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   const [editorDirty, setEditorDirty] = useState(false)
   const [tasks, setTasks] = useState<Task[]>([])
   const [projects, setProjects] = useState<Project[]>([])
-  const [tags, setTags] = useState<Tag[]>([])
-  const [selectedTagIds, setSelectedTagIds] = useState<number[]>([])
   const [form, setForm] = useState<TaskRequest>(() => {
     const date = searchParams.get('dueDateFrom')
     return searchParams.get('create') === '1' && date === searchParams.get('dueDateTo') && /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? { ...emptyForm, dueDate: date } : emptyForm
@@ -87,17 +78,14 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   const [status, setStatus] = useState<TaskStatus | ''>('')
   const [priority, setPriority] = useState<TaskPriority | ''>('')
   const [projectId, setProjectId] = useState('')
-  const [tagId, setTagId] = useState('')
   const [dueDateFrom, setDueDateFrom] = useState(() => searchParams.get('dueDateFrom') ?? '')
   const [dueDateTo, setDueDateTo] = useState(() => searchParams.get('dueDateTo') ?? '')
   const invalidDueDateRange = Boolean(dueDateFrom && dueDateTo && dueDateFrom > dueDateTo)
 
   const [loading, setLoading] = useState(true)
   const [projectsLoading, setProjectsLoading] = useState(true)
-  const [tagsLoading, setTagsLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const saveInFlight = useRef(false)
-  const [pendingTagTaskId, setPendingTagTaskId] = useState<number | null>(null)
   const [reloadingConflict, setReloadingConflict] = useState(false)
   const [conflictTaskId, setConflictTaskId] = useState<number | null>(null)
   const [error, setError] = useState('')
@@ -133,7 +121,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         ...(status ? { status } : {}),
         ...(priority ? { priority } : {}),
         ...(projectId ? { projectId: Number(projectId) } : {}),
-        ...(tagId ? { tagId: Number(tagId) } : {}),
         ...(dueDateFrom ? { dueDateFrom } : {}),
         ...(dueDateTo ? { dueDateTo } : {}),
       }
@@ -157,7 +144,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
     } finally {
       if (request === requestSequence.current) setLoading(false)
     }
-  }, [status, priority, projectId, tagId, dueDateFrom, dueDateTo, invalidDueDateRange, detailTask])
+  }, [status, priority, projectId, dueDateFrom, dueDateTo, invalidDueDateRange, detailTask])
 
   useEffect(() => {
     const loadProjects = async () => {
@@ -172,20 +159,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       }
     }
 
-    const loadTags = async () => {
-      try {
-        setTagsLoading(true)
-        const data = await getTags()
-        setTags(data)
-      } catch {
-        setError('Не удалось загрузить теги.')
-      } finally {
-        setTagsLoading(false)
-      }
-    }
-
     void loadProjects()
-    void loadTags()
   }, [])
 
   useEffect(() => {
@@ -226,8 +200,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
     setSaving(true)
     setError('')
     setConflictTaskId(null)
-    let taskId = pendingTagTaskId ?? editingId
-    let fieldsSaved = pendingTagTaskId !== null
 
     try {
       const request: TaskRequest = {
@@ -244,50 +216,18 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       }
 
       if (editingId === null) request.participantEmails = participantEmails
-      // Retry only unfinished tag work after a partial save. Repeating the PUT
-      // would use a stale version; repeating POST would create a duplicate task.
-      if (pendingTagTaskId === null) {
-        const savedTask = editingId === null
-          ? await createTask(request)
-          : await updateTask(editingId, request)
-        taskId = savedTask.id
-        fieldsSaved = true
-        setEditingId(savedTask.id)
-        setEditingTaskVersion(savedTask.taskVersion)
-      }
-
-      if (taskId !== null) {
-        const currentTags = await getTaskTags(taskId)
-        const currentTagIds = currentTags.map((tag) => tag.id)
-
-        const tagsToAdd = selectedTagIds.filter(
-          (tagId) => !currentTagIds.includes(tagId),
-        )
-
-        const tagsToRemove = currentTagIds.filter(
-          (tagId) => !selectedTagIds.includes(tagId),
-        )
-
-        // Each relation mutation advances the same task's optimistic version.
-        // Requests for one task must not race with one another.
-        for (const tagId of tagsToAdd) await addTagToTask(taskId, tagId)
-        for (const tagId of tagsToRemove) await removeTagFromTask(taskId, tagId)
-      }
-
-      if (detailTask) setDetailOverride(await getTaskById(detailTask.id))
-      setPendingTagTaskId(null)
+      const savedTask = editingId === null
+        ? await createTask(request)
+        : await updateTask(editingId, request)
+      if (detailTask) setDetailOverride(savedTask)
       setForm(emptyForm)
       setParticipantInput('')
-      setSelectedTagIds([])
       setEditingId(null)
       setEditorOpen(false)
       setEditorDirty(false)
       await loadTasks()
     } catch (error: unknown) {
-      if (fieldsSaved && taskId !== null) {
-        setPendingTagTaskId(taskId)
-        setError('Основные поля задачи сохранены. Не удалось завершить сохранение тегов или обновить карточку. Повтори завершение — сохранённые поля не будут отправлены заново.')
-      } else if (isAxiosError(error) && error.response?.status === 409) {
+      if (isAxiosError(error) && error.response?.status === 409) {
         setConflictTaskId(editingId)
         setError(
           'Задача изменена в другом окне. Твой текст сохранён в форме. Загрузи актуальную версию перед повторным сохранением.',
@@ -302,7 +242,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   }
 
   const handleEdit = (task: Task) => {
-    setPendingTagTaskId(null)
     setEditingId(task.id)
     setEditingTaskVersion(task.taskVersion)
     setConflictTaskId(null)
@@ -319,7 +258,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       projectId: task.projectId,
     })
 
-    setSelectedTagIds(task.tags.map((tag) => tag.id))
 
     setEditorDirty(false)
     setEditorOpen(true)
@@ -359,9 +297,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   }
 
   const handleReset = () => {
-    setPendingTagTaskId(null)
     setForm(emptyForm)
-    setSelectedTagIds([])
     setEditingId(null)
     setEditingTaskVersion(null)
     setConflictTaskId(null)
@@ -396,7 +332,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         dueDate: currentTask.dueDate,
         projectId: currentTask.projectId,
       })
-      setSelectedTagIds(currentTask.tags.map((tag) => tag.id))
       setEditingTaskVersion(currentTask.taskVersion)
       setConflictTaskId(null)
       setError('Актуальная версия загружена. Проверь её и сохрани изменения.')
@@ -409,14 +344,9 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
   const closeEditor = () => {
     if (saving || (editorDirty && !window.confirm('Закрыть форму и потерять несохранённые изменения?'))) return
-    const partiallySavedId = pendingTagTaskId
     handleReset()
     setEditorDirty(false)
     setEditorOpen(false)
-    if (partiallySavedId !== null) {
-      if (detailTask) void getTaskById(partiallySavedId).then(setDetailOverride).catch(() => setError('Не удалось обновить карточку. Обнови страницу перед повторным редактированием.'))
-      else void loadTasks()
-    }
   }
 
   const visibleTasks = limit === 'all' ? tasks : tasks.slice(0, Number(limit))
@@ -440,18 +370,17 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
     }
     searchRef.current = ''
     setSearch('')
-    if (!status && !priority && !projectId && !tagId && !dueDateFrom && !dueDateTo) void loadTasks()
+    if (!status && !priority && !projectId && !dueDateFrom && !dueDateTo) void loadTasks()
     setStatus('')
     setPriority('')
     setProjectId('')
-    setTagId('')
     setDueDateFrom('')
     setDueDateTo('')
   }
 
   return (
     <main className={`tasks-page workspace-page task-workspace${detailTask ? ' task-detail-workspace' : ''}`}>
-      {currentDetail && <TaskRecord task={currentDetail} projects={projects} tags={tags} catalogsLoading={projectsLoading || tagsLoading} onSaved={setDetailOverride} onEdit={() => handleEdit(currentDetail)} />}
+      {currentDetail && <TaskRecord task={currentDetail} projects={projects} catalogsLoading={projectsLoading} onSaved={setDetailOverride} onEdit={() => handleEdit(currentDetail)} />}
       {!detailTask && (
       <header className="page-hero">
         <div><h1>{dashboard ? 'Обзор' : 'Задачи'}</h1><p>Управление задачами и сроками</p></div>
@@ -486,7 +415,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           {editingId === null ? 'Создать задачу' : 'Редактирование задачи'}
         </h2>
 
-        <form inert={pendingTagTaskId !== null} onSubmit={handleSubmit} onChange={() => setEditorDirty(true)}>
+        <form onSubmit={handleSubmit} onChange={() => setEditorDirty(true)}>
           <label>
             Название
             <input
@@ -596,36 +525,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
           {editingId === null && <label className="task-link-field">Участники<span><input type="text" aria-label="Email участников" placeholder="friend@example.com, colleague@example.com" value={participantInput} onChange={event => setParticipantInput(event.target.value)} /><small>До 20 адресов через запятую. Подтверждённые пользователи смогут принять приглашение в разделе «Задачи». {emailDeliveryAvailable ? 'Почтовое уведомление отправляется через очередь.' : 'Почтовая отправка пока не подключена.'}</small></span></label>}
           {editingId !== null && <p className="task-participant-hint">Участниками можно управлять в карточке задачи.</p>}
-          <fieldset>
-            <legend>Теги</legend>
 
-            {tagsLoading ? (
-              <p>Загрузка тегов…</p>
-            ) : tags.length === 0 ? (
-              <p>Тегов пока нет.</p>
-            ) : (
-              <details className="tag-selector"><summary>{selectedTagIds.length ? tags.filter((tag) => selectedTagIds.includes(tag.id)).map((tag) => <span className="project-pill" key={tag.id}>{tag.name}</span>) : 'Выбрать теги'}</summary><div className="tag-checkboxes">
-                {tags.map((tag) => (
-                  <label key={tag.id} className="tag-checkbox">
-                    <input
-                      type="checkbox"
-                      checked={selectedTagIds.includes(tag.id)}
-                      onChange={(event) => {
-                        setSelectedTagIds((current) =>
-                          event.target.checked
-                            ? [...current, tag.id]
-                            : current.filter(
-                                (id) => id !== tag.id,
-                              ),
-                        )
-                      }}
-                    />
-                    <span>{tag.name}</span>
-                  </label>
-                ))}
-              </div></details>
-            )}
-          </fieldset>
 
           <div>
             <button type="submit" disabled={saving}>
@@ -643,7 +543,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         <div className="form-error" role="alert">
           <p>{error}</p>
 
-          {pendingTagTaskId !== null && <button type="button" disabled={saving} onClick={() => void handleSubmit()}>{saving ? 'Завершаем…' : 'Завершить сохранение'}</button>}
           {conflictTaskId !== null && (
             <button
               type="button"
@@ -733,26 +632,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
             </select>
           </label>
 
-          <label>
-            <span className="visually-hidden">Тег</span>
-            <select
-              value={tagId}
-              onChange={(event) =>
-                setTagId(event.target.value)
-              }
-              disabled={tagsLoading}
-            >
-              <option value="">
-                {tagsLoading ? 'Загрузка тегов…' : 'Теги'}
-              </option>
 
-              {tags.map((tag) => (
-                <option key={tag.id} value={tag.id}>
-                  {tag.name}
-                </option>
-              ))}
-            </select>
-          </label>
 
           <button className="filter-toggle" type="button" aria-expanded={advancedFilters} onClick={() => setAdvancedFilters(!advancedFilters)}><UiIcon name="filter" />Фильтры</button>
           <div className="advanced-filters" hidden={!advancedFilters}>

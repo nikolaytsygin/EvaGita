@@ -19,7 +19,7 @@ import java.util.*;
 /** Explicit, local-test-target, read-only process. Never boots the scheduled application. */
 public final class RecoveryValidation {
     private static final ObjectMapper JSON=new ObjectMapper();
-    private static final Set<String> TABLES=Set.of("users","projects","tags","tasks","task_tags","notifications",
+    private static final Set<String> TABLES=Set.of("users","projects","tasks","notifications",
             "daily_notes","outbox_events","email_verification_tokens","password_recovery_tokens","email_outbox","task_invitations","flyway_schema_history");
     private RecoveryValidation(){}
 
@@ -52,11 +52,11 @@ public final class RecoveryValidation {
             require(database.equals(jdbc.queryForObject("SELECT current_database()",String.class)));
             require("on".equals(jdbc.queryForObject("SHOW default_transaction_read_only",String.class)));
             pass(stage);
-            stage="SCHEMA_V13"; schemaChecks(jdbc); pass(stage);
+            stage="SCHEMA_V14"; schemaChecks(jdbc); pass(stage);
             stage="FLYWAY_INFO_VALIDATE";
             Flyway flyway=Flyway.configure().dataSource(ds).cleanDisabled(true).baselineOnMigrate(false).load();
-            require(flyway.info().current()!=null && "13".equals(flyway.info().current().getVersion().toString()));
-            require(flyway.info().applied().length==13);
+            require(flyway.info().current()!=null && "14".equals(flyway.info().current().getVersion().toString()));
+            require(flyway.info().applied().length==14);
             flyway.validate(); pass(stage); // No migrate/baseline/repair API is called.
             stage="HIBERNATE_VALIDATE";
             var emf=new LocalContainerEntityManagerFactoryBean();
@@ -86,7 +86,7 @@ public final class RecoveryValidation {
                 Files.writeString(output,JSON.writeValueAsString(actual),StandardOpenOption.TRUNCATE_EXISTING);
                 pass("BASELINE_RECORDED_PROTECT_AND_VERIFY_PROVENANCE");
             }
-            System.out.println("PASS V13 recovery validation; no migrations, claims, SMTP or data mutations");
+            System.out.println("PASS V14 recovery validation; no migrations, claims, SMTP or data mutations");
             return 0;
         }catch(Exception failure){
             System.err.println("FAIL "+(failure instanceof CheckFailure f?f.stage:stage)+"; validation stopped; values redacted");
@@ -112,7 +112,7 @@ public final class RecoveryValidation {
         try {
         require(new HashSet<>(jdbc.queryForList("SELECT tablename FROM pg_tables WHERE schemaname='public'",String.class)).equals(TABLES));
         pass(part);part="HISTORY";
-        require(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','2','3','4','5','6','7','8','9','10','11','12','13')",Integer.class)==13);
+        require(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','2','3','4','5','6','7','8','9','10','11','12','13','14')",Integer.class)==14);
         require(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE NOT success",Integer.class)==0);
         pass(part);part="V9_CONSTRAINTS";
         Set<String> constraints=new HashSet<>(jdbc.queryForList(
@@ -143,7 +143,7 @@ public final class RecoveryValidation {
                     != table.equals("email_outbox"));
         }
         pass(part);part="IDENTITY_SEQUENCES";
-        for(String table:List.of("users","projects","tags","tasks","notifications","daily_notes")){
+        for(String table:List.of("users","projects","tasks","notifications","daily_notes")){
             String sequence=jdbc.queryForObject("SELECT pg_get_serial_sequence(?, 'id')",String.class,"public."+table);
             require(sequence!=null);
             require(jdbc.queryForObject("SELECT has_sequence_privilege('evagita_app',?,'USAGE')",Boolean.class,sequence));

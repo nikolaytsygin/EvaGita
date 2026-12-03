@@ -10,7 +10,6 @@ const rows = [
   { title: 'Обновить дорожную карту', status: 'DONE', priority: 'LOW', projectId: 1 },
 ].map((row, index) => ({ ...tasksFixture[0], ...row, id: index + 1, dueDate: '2026-11-20',
   createdAt: `2026-11-20T${String(12 - index).padStart(2, '0')}:00:00`, description: 'Согласовать этапы и подготовить материалы.',
-  tags: [{ id: 1, name: 'важное' }, { id: 2, name: 'планирование' }],
 }))
 
 test.beforeEach(async ({ page }) => {
@@ -24,11 +23,6 @@ test.beforeEach(async ({ page }) => {
     { id: 1, name: 'Запуск продукта', description: 'Подготовка к запуску и координация.' },
     { id: 2, name: 'Инфраструктура', description: 'Развитие технической базы и сервисов.' },
     { id: 3, name: 'Маркетинг', description: 'Продвижение и работа с аудиторией.' },
-  ] }))
-  await page.route('**/api/tags', (route) => route.fulfill({ json: [
-    { id: 1, name: 'важное', color: '#EF646F', description: 'Ключевые задачи с высоким приоритетом.' },
-    { id: 2, name: 'планирование', color: '#00BFA8', description: 'Планы и этапы работы.' },
-    { id: 3, name: 'Личное', color: '#DFBD49', description: 'Личные дела и обязательства.' },
   ] }))
   await page.route('**/api/notifications', (route) => route.fulfill({ json: [
     { id: 1, type: 'TASK_OVERDUE', message: 'Задача «Проверить риски» просрочена.', read: false, createdAt: '2026-11-20T11:27:00Z' },
@@ -44,13 +38,8 @@ test.beforeEach(async ({ page }) => {
   } }))
 })
 
-for (const [name, url] of [['tasks', '/tasks?dueDateFrom=2026-11-20&dueDateTo=2026-11-20'], ['detail', '/tasks/1'], ['projects', '/projects'], ['tags', '/tags'], ['notifications', '/notifications'], ['profile', '/profile']] as const) {
+for (const [name, url] of [['tasks', '/tasks?dueDateFrom=2026-11-20&dueDateTo=2026-11-20'], ['detail', '/tasks/1'], ['projects', '/projects'], ['notifications', '/notifications'], ['profile', '/profile']] as const) {
   test(`approved board ${name}`, async ({ page }, testInfo) => {
-    if (name === 'tags') await page.route('**/api/tags', (route) => route.fulfill({ json: [
-      { id: 1, name: 'Важное', color: '#EF646F', description: 'Ключевые задачи с высоким приоритетом.' },
-      { id: 2, name: 'Работа', color: '#00BFA8', description: 'Рабочие задачи и проекты.' },
-      { id: 3, name: 'Личное', color: '#DFBD49', description: 'Личные дела и обязательства.' },
-    ] }))
     await page.goto(url)
     if (name !== 'profile') { await page.getByRole('grid').waitFor(); await page.getByLabel('Я сегодня').waitFor() }
     if (name === 'tasks') {
@@ -97,7 +86,6 @@ test('compact filters and account actions are operable with the keyboard', async
 test('modal task editor preserves a 409 draft and replaces it only after confirmation', async ({ page }) => {
   let current = { ...rows[0], taskVersion: 1 }
   let writes = 0
-  await page.route('**/api/tasks/1/tags', (route) => route.fulfill({ json: current.tags }))
   await page.route('**/api/tasks/1', async (route) => {
     if (route.request().method() === 'PUT') {
       const data = route.request().postDataJSON()
@@ -190,7 +178,7 @@ test('task list fits its scroll container and notes use the available sidebar he
   await expect(page.getByLabel('Я завтра')).toBeVisible()
 })
 
-test('new task modal stays centered and shows the chosen date with compact tags', async ({ page }, testInfo) => {
+test('new task modal stays centered and shows the chosen date without tag controls', async ({ page }, testInfo) => {
   await page.goto('/tasks')
   await page.getByRole('button', { name: '+ Новая задача', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Создать задачу', exact: true })
@@ -200,17 +188,6 @@ test('new task modal stays centered and shows the chosen date with compact tags'
   await expect(date).toHaveValue('2026-12-15')
   await date.focus()
   expect(await date.evaluate(el => getComputedStyle(el).color)).not.toBe('rgba(0, 0, 0, 0)')
-  const titleField = (await dialog.getByLabel('Название', { exact: true }).boundingBox())!
-  const tagSelector = (await dialog.locator('.tag-selector summary').boundingBox())!
-  expect(Math.abs(titleField.x - tagSelector.x)).toBeLessThanOrEqual(1)
-  await dialog.locator('.tag-selector summary').click()
-  const tags = dialog.locator('.tag-checkbox')
-  await expect(tags).toHaveCount(3)
-  const first = (await tags.nth(0).boundingBox())!
-  const second = (await tags.nth(1).boundingBox())!
-  expect(second.y - first.y).toBeLessThanOrEqual(36)
-  await tags.nth(0).click()
-  await expect(tags.nth(0).getByRole('checkbox')).toBeChecked()
   const box = (await dialog.boundingBox())!
   const viewport = page.viewportSize()!
   expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(2)
@@ -256,7 +233,7 @@ for (const route of ['/tasks', '/tasks/1']) {
 
 
 test('expanded form persists resource links and renders safe text links after save and reload', async ({ page }) => {
-  let saved = { ...rows[0], id: 77, tags: [], taskVersion: 0, videoConferenceUrl: '', fileUrl: '' }
+  let saved = { ...rows[0], id: 77, taskVersion: 0, videoConferenceUrl: '', fileUrl: '' }
   await page.route('**/api/tasks', async route => {
     if (route.request().method() !== 'POST') return route.fallback()
     const request = route.request().postDataJSON()
@@ -284,8 +261,8 @@ test('expanded form persists resource links and renders safe text links after sa
   await editor.getByRole('button', { name: 'Создать задачу', exact: true }).click()
   await expect(editor).not.toBeVisible()
   await page.goto('/tasks/77')
-  await expect(page.getByRole('link', { name: 'Подключиться к встрече' })).toHaveAttribute('href', saved.videoConferenceUrl)
-  await expect(page.getByRole('link', { name: 'Открыть файл в хранилище' })).toHaveAttribute('href', saved.fileUrl)
+  await expect(page.getByRole('link', { name: 'Подключиться ↗' })).toHaveAttribute('href', saved.videoConferenceUrl)
+  await expect(page.getByRole('link', { name: 'Открыть ↗' })).toHaveAttribute('href', saved.fileUrl)
   const textLink = page.getByRole('link', { name: 'https://docs.example.org/guide', exact: true })
   await expect(textLink).toHaveAttribute('target', '_blank')
   await expect(textLink).toHaveAttribute('rel', 'noopener noreferrer')
@@ -295,7 +272,7 @@ test('expanded form persists resource links and renders safe text links after sa
   await expect(editor.getByLabel('Ссылка на видеоконференцию')).toHaveValue(saved.videoConferenceUrl)
   await editor.getByLabel('Ссылка на файл', { exact: true }).fill('')
   await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Открыть файл в хранилище' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Открыть ↗' })).toHaveCount(0)
 })
 
 test('task text is escaped and unsafe resource protocols cannot be submitted', async ({ page }) => {
@@ -304,10 +281,10 @@ test('task text is escaped and unsafe resource protocols cannot be submitted', a
     videoConferenceUrl: 'javascript:alert(1)', fileUrl: 'https://user:pass@example.org/file',
   } }))
   await page.goto('/tasks/1')
-  await expect(page.locator('.task-record img, .task-record script')).toHaveCount(0)
-  await expect(page.locator('.task-record a[href^="javascript:"], .task-record a[href^="data:"]')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Подключиться к встрече' })).toHaveCount(0)
-  await expect(page.locator('.task-record a[href*="huge.example.org"]')).toHaveCount(0)
+  await expect(page.locator('.collaborative-record img, .collaborative-record script')).toHaveCount(0)
+  await expect(page.locator('.collaborative-record a[href^="javascript:"], .collaborative-record a[href^="data:"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Подключиться ↗' })).toHaveCount(0)
+  await expect(page.locator('.collaborative-record a[href*="huge.example.org"]')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'https://safe.example.org/path_(part)', exact: true })).toBeVisible()
   await page.goto('/tasks')
   await page.getByRole('button', { name: '+ Новая задача', exact: true }).click()

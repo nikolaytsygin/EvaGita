@@ -57,10 +57,7 @@
 :root[data-theme=light] .week-priority--high { --week-priority-color:#a43f45; }
 .week-card-associations { display:flex; align-items:baseline; gap:7px; flex-wrap:wrap; padding-top:3px; margin-top:3px; border-top:1px solid color-mix(in srgb,var(--color-border) 25%,transparent); font-size:10px; line-height:1.2; }
 .week-project { color:var(--color-text-muted); font-size:10px; text-decoration:none; overflow-wrap:anywhere; }
-.week-tags { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:5px 9px; margin-left:auto; min-width:0; }
-.week-tags a { color:var(--color-text-muted); text-decoration:none; overflow-wrap:anywhere; font-size:10px; }
-.week-tags a span { color:var(--color-primary); }
-.week-project:hover,.week-tags a:hover { color:var(--color-primary); text-decoration:underline; }
+.week-project:hover{ color:var(--color-primary); text-decoration:underline; }
 .week-lane-empty { border:1px dashed var(--color-border); border-radius:12px; padding:26px 12px; text-align:center; color:var(--color-text-muted); font-size:13px; }
 .week-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; padding-top:14px; border-top:1px solid var(--color-border); }
 .week-metrics > div { display:flex; gap:8px; align-items:center; justify-content:space-between; min-width:0; height:70px; padding:12px 14px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface); }

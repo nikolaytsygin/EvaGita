@@ -40,8 +40,8 @@
 .detail-choice-list > button { display:block; width:100%; text-align:left; background:transparent; border:0; margin:0 0 4px; }
 .detail-choice-list > button:hover,.detail-choice-list > button[aria-selected=true] { background:var(--color-surface); }
 
-/* Five equal controls share one baseline; long values stay available in the picker/title. */
-.workspace-page > .collaborative-record .detail-properties { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin:27px 0 32px; }
+/* Four equal controls share one baseline; long values stay available in the picker/title. */
+.workspace-page > .collaborative-record .detail-properties { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:27px 0 32px; }
 .detail-properties > div { position:relative; min-width:0; }
 .workspace-page > .collaborative-record .detail-properties dt { margin:0 0 9px 2px; padding:0; border:0; font-size:11px; color:var(--color-text-muted); }
 .workspace-page > .collaborative-record .detail-properties dd { margin:0; padding:0; border:0; min-width:0; }
@@ -51,5 +51,5 @@
 .collaborative-record .detail-value--status { background:color-mix(in srgb,var(--color-primary) 12%,var(--color-surface)); color:var(--color-primary); }
 .detail-properties .detail-picker { top:calc(100% + 7px); right:0; width:min(300px,calc(100vw - 60px)); }
 .detail-properties > div:first-child .detail-picker { left:0; right:auto; }
-@media(min-width:600px) and (max-width:899px) { .workspace-page > .collaborative-record .detail-properties { grid-template-columns:repeat(3,minmax(0,1fr)); }.detail-properties > div:nth-child(3n+1) .detail-picker { left:0; right:auto; } }
+@media(min-width:600px) and (max-width:899px) { .workspace-page > .collaborative-record .detail-properties { grid-template-columns:repeat(2,minmax(0,1fr)); }.detail-properties > div:nth-child(odd) .detail-picker { left:0; right:auto; } }
 @media(max-width:599px) { .workspace-page > .collaborative-record .detail-properties { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }.detail-properties > div:nth-child(odd) .detail-picker { left:0; right:auto; }.collaborative-record .detail-value { padding:0 10px; font-size:12px; } }

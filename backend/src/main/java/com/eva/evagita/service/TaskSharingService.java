@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import java.time.*;
 import java.util.*;
 
-/** A task grant never confers project, tag-catalog or account access. */
+/** A task grant never confers project or account access. */
 @Service
 @Transactional
 public class TaskSharingService {

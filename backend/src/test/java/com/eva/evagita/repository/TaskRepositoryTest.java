@@ -40,8 +40,6 @@ class TaskRepositoryTest extends PostgresIntegrationTest {
     @Autowired
     private ProjectRepository projectRepository;
 
-    @Autowired
-    private TagRepository tagRepository;
 
     private User testUser;
 
@@ -55,8 +53,8 @@ class TaskRepositoryTest extends PostgresIntegrationTest {
         taskRepository.flush();
         projectRepository.deleteAll();
         projectRepository.flush();
-        tagRepository.deleteAll();
-        tagRepository.flush();
+
+
         userRepository.deleteAll();
         userRepository.flush();
 

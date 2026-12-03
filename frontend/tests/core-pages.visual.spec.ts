@@ -5,7 +5,6 @@ const selectedProjects = new Set(['mobile', 'tablet1024', 'desktop'])
 const pages = [
   { name: 'tasks', path: '/tasks', heading: 'Задачи' },
   { name: 'projects', path: '/projects', heading: 'Проекты' },
-  { name: 'tags', path: '/tags', heading: 'Теги' },
   { name: 'notifications', path: '/notifications', heading: 'Уведомления' },
   { name: 'profile', path: '/profile', heading: 'Профиль и настройки' },
 ]

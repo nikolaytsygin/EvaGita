@@ -8,7 +8,6 @@ import com.eva.evagita.repository.DailyNotesRepository;
 import com.eva.evagita.repository.NotificationRepository;
 import com.eva.evagita.repository.TaskRepository;
 import com.eva.evagita.repository.ProjectRepository;
-import com.eva.evagita.repository.TagRepository;
 import com.eva.evagita.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
@@ -33,14 +32,13 @@ class DailyNotesIntegrationTest extends PostgresIntegrationTest {
     @Autowired NotificationRepository notifications;
     @Autowired TaskRepository tasks;
     @Autowired ProjectRepository projects;
-    @Autowired TagRepository tags;
     @MockitoBean BusinessClock clock;
     private static final LocalDate DAY = LocalDate.of(2026, 11, 14);
     private User user;
 
     @BeforeEach void setUp() {
         when(clock.currentDate()).thenReturn(DAY);
-        notes.deleteAll(); notifications.deleteAll(); tasks.deleteAll(); projects.deleteAll(); tags.deleteAll(); users.deleteAll();
+        notes.deleteAll(); notifications.deleteAll(); tasks.deleteAll(); projects.deleteAll(); users.deleteAll();
         user = users.saveAndFlush(new User("notes-user", "notes@example.com", "password"));
 
     }

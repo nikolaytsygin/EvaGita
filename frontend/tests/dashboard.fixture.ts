@@ -22,7 +22,6 @@ export const tasksFixture = dashboardFixture.taskPreview.map((task, index) => ({
   ...task,
   description: index === 0 ? 'Собрать финальные данные и отправить отчёт.' : null,
   projectId: index < 2 ? 1 : null,
-  tags: index === 0 ? [{ id: 1, name: 'важное' }] : [],
   createdAt: '2026-11-01T08:00:00',
   updatedAt: '2026-11-07T08:00:00',
   taskVersion: 1,
@@ -46,11 +45,9 @@ export async function installDashboardMocks(page: Page) {
     else if (path.endsWith('/auth/csrf')) body = { token: 'visual-test-csrf-token' }
     else if (path.endsWith('/dashboard')) body = dashboardFixture
     else if (path.endsWith('/tasks') || path.endsWith('/tasks/search')) body = tasksFixture
-    else if (/\/tasks\/\d+\/tags$/.test(path)) body = []
     else if (/\/api\/tasks\/\d+$/.test(path)) body = tasksFixture.find((task) => path.endsWith(`/${task.id}`))
     else if (path === '/api/projects/1') body = { id: 1, name: 'EvaGita', description: 'Рабочий проект' }
     else if (path.endsWith('/projects')) body = [{ id: 1, name: 'EvaGita' }, { id: 2, name: 'Портфолио' }]
-    else if (path.endsWith('/tags')) body = [{ id: 1, name: 'важное' }, { id: 2, name: 'команда' }]
     else if (path.endsWith('/daily-notes')) body = { todayNote: 'Собрать главное на сегодня.', tomorrowNote: 'Подготовить план на завтра.', businessDate: '2026-11-07', updatedAt: '2026-11-07T08:00:00', version: 2 }
     else if (path.endsWith('/calendar')) body = { businessDate: '2026-11-07', from: '2026-11-01', to: '2026-11-30', tasks: dashboardFixture.taskPreview }
     else if (path.endsWith('/notifications/unread/count')) body = 2

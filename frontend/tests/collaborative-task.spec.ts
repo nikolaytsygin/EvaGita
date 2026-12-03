@@ -9,15 +9,6 @@ async function setup(page: import('@playwright/test').Page) {
     if (route.request().method() === 'PUT') { const body = route.request().postDataJSON(); expect(body.taskVersion).toBe(task.taskVersion); task = { ...task, ...body, taskVersion: task.taskVersion + 1 }; writes.push({ method: 'PUT', url: route.request().url(), body }) }
     await route.fulfill({ json: task })
   })
-  await page.route('**/api/tasks/1/tags**', async route => {
-    const request = route.request(), path = new URL(request.url()).pathname
-    if (request.method() !== 'GET') {
-      writes.push({ method: request.method(), url: request.url(), body: null })
-      const id = Number(path.split('/').pop()); task = { ...task, taskVersion: task.taskVersion + 1, tags: request.method() === 'POST' ? [...task.tags, { id, name: 'новый' }] : task.tags.filter(tag => tag.id !== id) }
-      await route.fulfill({ status: 204 }); return
-    }
-    await route.fulfill({ json: task.tags })
-  })
   await page.route('**/api/task-sharing/tasks/1/**', async route => {
     if (route.request().method() === 'DELETE') { revoked = true; writes.push({ method: 'DELETE', url: route.request().url(), body: null }); await route.fulfill({ status: 204 }); return }
     await route.fulfill({ json: revoked ? [] : [{ id: '00000000-0000-0000-0000-000000000001', email: 'friend@example.test', state: 'ACCEPTED' }] })
@@ -33,8 +24,6 @@ test('inline changes retain resource links and use the latest version for subseq
   await expect(page.getByRole('button', { name: 'Изменить: срок', exact: true })).toContainText('10.12.2026')
   await page.getByRole('button', { name: 'Изменить: проект', exact: true }).click(); await page.getByRole('button', { name: 'Без проекта', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Изменить: проект', exact: true })).toContainText('Без проекта')
-  await page.getByRole('button', { name: 'Изменить: теги', exact: true }).click(); await page.getByRole('checkbox', { name: '#важное', exact: true }).uncheck(); await page.getByRole('button', { name: 'Применить теги' }).click()
-  await expect(page.getByRole('button', { name: 'Изменить: теги', exact: true })).toContainText('Добавить теги')
   await page.getByRole('button', { name: 'Изменить: приоритет', exact: true }).click(); await page.getByRole('option', { name: 'Высокий', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Изменить: приоритет', exact: true })).toContainText('Высокий')
   expect(writes.filter(w => w.method === 'PUT')).toHaveLength(4)
@@ -67,15 +56,4 @@ for (const size of [[1440, 900], [1366, 768], [360, 800]]) for (const theme of [
   await page.getByRole('button', { name: 'Исключить friend@example.test', exact: true }).click(); const box = await page.getByRole('dialog').boundingBox(); expect(Math.abs(box!.y + box!.height / 2 - size[1] / 2)).toBeLessThan(2)
   const check = await page.getByLabel('Отправить письмо участнику').boundingBox(); expect(check!.width).toBeLessThan(25)
   await page.screenshot({ path: info.outputPath('confirmation.png'), fullPage: false })
-})
-test('partial tag failure retries only remaining relations, never PUT', async ({ page }) => {
-  const writes = await setup(page)
-  let failures = 0
-  await page.route('**/api/tasks/1/tags/1', async route => { if (!failures++) await route.fulfill({ status: 500, json: {} }); else await route.fallback() })
-  await page.getByRole('button', { name: 'Изменить: теги', exact: true }).click(); await page.getByRole('checkbox', { name: '#важное', exact: true }).uncheck(); await page.getByRole('button', { name: 'Применить теги' }).click()
-  await expect(page.getByRole('alert')).toContainText('Не все теги сохранены')
-  await page.getByRole('button', { name: 'Применить теги' }).click()
-  await expect(page.getByRole('button', { name: 'Изменить: теги', exact: true })).toContainText('Добавить теги')
-  expect(writes.filter(w => w.method === 'PUT')).toHaveLength(0)
-  expect(writes.filter(w => w.method === 'DELETE')).toHaveLength(1)
 })

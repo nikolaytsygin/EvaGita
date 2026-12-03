@@ -7,7 +7,6 @@ import com.eva.evagita.model.NotificationType;
 import com.eva.evagita.model.User;
 import com.eva.evagita.repository.NotificationRepository;
 import com.eva.evagita.repository.ProjectRepository;
-import com.eva.evagita.repository.TagRepository;
 import com.eva.evagita.repository.TaskRepository;
 import com.eva.evagita.repository.UserRepository;
 import com.eva.evagita.security.JwtService;
@@ -48,8 +47,6 @@ class NotificationIntegrationTest extends PostgresIntegrationTest {
     @Autowired
     private ProjectRepository projectRepository;
 
-    @Autowired
-    private TagRepository tagRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -93,8 +90,8 @@ class NotificationIntegrationTest extends PostgresIntegrationTest {
         taskRepository.flush();
         projectRepository.deleteAll();
         projectRepository.flush();
-        tagRepository.deleteAll();
-        tagRepository.flush();
+
+
         userRepository.deleteAll();
         userRepository.flush();
 

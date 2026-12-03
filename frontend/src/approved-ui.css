@@ -94,8 +94,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-border); border-radius: 1
 .task-editor h2 { margin: 0 0 20px; font-size: 22px; }
 .task-editor .task-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .task-editor .task-form label:nth-child(-n+2), .task-editor .task-form fieldset, .task-editor .task-form > div { grid-column: 1 / -1; }
-.task-editor .tag-checkbox { display: flex; align-items: center; }
-.task-editor .tag-checkbox input { width: auto; }
 .project-list.entity-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .project-list .entity-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; padding: 18px; border: 1px solid var(--color-border); background: var(--color-surface-raised); border-radius: 12px; box-shadow: none; }
 .project-list .entity-card .task-card-header { margin: 0; }
@@ -104,13 +102,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-border); border-radius: 1
 .project-list .entity-card .task-actions { grid-column: 2; grid-row: 1 / 3; }
 .project-list .task-edit-form { grid-column: 1 / -1; display: grid; gap: 12px; }
 .project-list .task-edit-form .task-actions { grid-column: auto; grid-row: auto; }
-.tag-palette { display: flex; flex-wrap: wrap; gap: 9px; }
-.tag-palette button { width: 28px; min-height: 28px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
-.tag-palette button[aria-pressed="true"] { border-color: var(--color-text); outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .tasks-page > .task-filters[aria-label] { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 12px; }
-.tag-card { padding: 18px; background: var(--color-surface-raised); border-radius: 12px; border: 1px solid var(--color-border); }
-.tag-card h3 { margin: 0; font-size: 15px; }
-.tag-card p { color: var(--color-text-muted); font-size: 13px; }
 .notifications-header { flex-wrap: wrap; gap: 14px; margin-bottom: 24px; }
 .notifications-header > div { flex: 1 1 250px; }
 .notifications-header h1 { font-size: 30px; }
@@ -199,9 +191,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-border); border-radius: 1
 .task-form-section.task-editor form label:nth-child(-n+2), .task-form-section.task-editor form fieldset, .task-form-section.task-editor form > div { grid-column: 1 / -1; }
 @media (max-width: 599px) { .task-form-section.task-editor form { grid-template-columns: minmax(0, 1fr); } }
 .task-row p.task-overdue { color: var(--color-warning); }
-.tag-card h2 { font-size: 15px; margin: 0 0 8px; }
-.tasks-page > section[aria-label="Ваши теги"] { display: grid; gap: 12px; }
-.tag-card { margin: 0; }
 
 /* Always available in the shared top bar, including narrow layouts. */
 .header-actions > .theme-toggle {

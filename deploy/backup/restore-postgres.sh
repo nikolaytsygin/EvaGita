@@ -196,7 +196,28 @@ pg_restore \
     --dbname="$target_db" \
     "$dump_file"
 
-required_tables=(users projects tags tasks task_tags notifications)
+# Retain strict legacy restore checks, and recognize the tag-free V14 schema.
+# A missing history/table is never treated as proof of the V14 migration.
+tags_removed=false
+history_exists="$(psql -X -v ON_ERROR_STOP=1 -d "$target_db" -Atqc "SELECT to_regclass('public.flyway_schema_history') IS NOT NULL")"
+if [[ "$history_exists" == t ]]; then
+    tags_removed="$(psql -X -v ON_ERROR_STOP=1 -d "$target_db" -Atqc "SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version='14' AND success)")"
+fi
+required_tables=(users projects tasks notifications)
+expected_primary=4
+expected_unique=2
+expected_foreign=4
+expected_sequences=4
+if [[ "$tags_removed" == t ]]; then
+    retired_absent="$(psql -X -v ON_ERROR_STOP=1 -d "$target_db" -Atqc "SELECT to_regclass('public.tags') IS NULL AND to_regclass('public.task_tags') IS NULL AND to_regclass('public.tags_id_seq') IS NULL")"
+    [[ "$retired_absent" == t ]] || { echo "Retired tag objects remain after V14 restore" >&2; exit 1; }
+else
+    required_tables+=(tags task_tags)
+    expected_primary=6
+    expected_unique=3
+    expected_foreign=7
+    expected_sequences=5
+fi
 for table in "${required_tables[@]}"; do
     exists="$(psql -X -v ON_ERROR_STOP=1 -d "$target_db" -Atqc \
         "SELECT to_regclass('public.$table') IS NOT NULL")"
@@ -223,19 +244,21 @@ constraint_count() {
            AND c.contype = '$constraint_type'"
 }
 
-[[ "$(constraint_count p)" == 6 ]] || { echo "Unexpected primary key count" >&2; exit 1; }
-[[ "$(constraint_count u)" == 3 ]] || { echo "Unexpected unique constraint count" >&2; exit 1; }
+[[ "$(constraint_count p)" == "$expected_primary" ]] || { echo "Unexpected primary key count" >&2; exit 1; }
+[[ "$(constraint_count u)" == "$expected_unique" ]] || { echo "Unexpected unique constraint count" >&2; exit 1; }
 [[ "$(constraint_count c)" == 3 ]] || { echo "Unexpected check constraint count" >&2; exit 1; }
-[[ "$(constraint_count f)" == 7 ]] || { echo "Unexpected foreign key count" >&2; exit 1; }
+[[ "$(constraint_count f)" == "$expected_foreign" ]] || { echo "Unexpected foreign key count" >&2; exit 1; }
 
 required_constraints=(
-    users_pkey projects_pkey tags_pkey tasks_pkey task_tags_pkey notifications_pkey
-    uk6dotkott2kjsp8vw4d0m25fb7 ukr43af9ap4edm43mmtq01oddj6 uk_tag_user_name
+    users_pkey projects_pkey tasks_pkey notifications_pkey
+    uk6dotkott2kjsp8vw4d0m25fb7 ukr43af9ap4edm43mmtq01oddj6
     tasks_priority_check tasks_status_check notifications_type_check
-    fkhswfwa3ga88vxv1pmboss6jhm fk_tags_user fk_tasks_user
-    fk7xi1reghkj37gqwlr1ujxrxll fkeiqe3k9ent7icelm1cihqn164
+    fkhswfwa3ga88vxv1pmboss6jhm fk_tasks_user
     fksfhn82y57i3k9uxww1s007acc fk9y21adhxn0ayjhfocscqox7bh
 )
+if [[ "$tags_removed" != t ]]; then
+    required_constraints+=(tags_pkey task_tags_pkey uk_tag_user_name fk_tags_user fk7xi1reghkj37gqwlr1ujxrxll fkeiqe3k9ent7icelm1cihqn164)
+fi
 for constraint in "${required_constraints[@]}"; do
     present="$(psql -X -v ON_ERROR_STOP=1 -d "$target_db" -Atqc \
         "SELECT count(*) FROM pg_constraint WHERE conname = '$constraint'")"
@@ -246,12 +269,15 @@ for constraint in "${required_constraints[@]}"; do
 done
 
 required_indexes=(
-    users_pkey projects_pkey tags_pkey uk_tag_user_name tasks_pkey
-    task_tags_pkey notifications_pkey uk6dotkott2kjsp8vw4d0m25fb7
+    users_pkey projects_pkey tasks_pkey
+    notifications_pkey uk6dotkott2kjsp8vw4d0m25fb7
     ukr43af9ap4edm43mmtq01oddj6 ux_notifications_event_id
     ux_notifications_overdue_cycle_key
 )
 
+if [[ "$tags_removed" != t ]]; then
+    required_indexes+=(tags_pkey uk_tag_user_name task_tags_pkey)
+fi
 for index in "${required_indexes[@]}"; do
     present="$(psql -X -v ON_ERROR_STOP=1 -d "$target_db" -Atqc \
         "SELECT count(*) FROM pg_indexes
@@ -267,7 +293,7 @@ sequence_count="$(psql -X -v ON_ERROR_STOP=1 -d "$target_db" -Atqc \
      WHERE n.nspname = 'public' AND c.relkind = 'S'
        AND c.relname IN ('users_id_seq', 'projects_id_seq', 'tags_id_seq',
                          'tasks_id_seq', 'notifications_id_seq')")"
-[[ "$sequence_count" == 5 ]] || { echo "Unexpected identity sequence count" >&2; exit 1; }
+[[ "$sequence_count" == "$expected_sequences" ]] || { echo "Unexpected identity sequence count" >&2; exit 1; }
 
 flyway_history="$(psql -X -v ON_ERROR_STOP=1 -d "$target_db" -Atqc \
     "SELECT CASE WHEN to_regclass('public.flyway_schema_history') IS NULL

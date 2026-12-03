@@ -9,7 +9,6 @@ import com.eva.evagita.model.TaskStatus;
 import com.eva.evagita.model.User;
 import com.eva.evagita.repository.NotificationRepository;
 import com.eva.evagita.repository.ProjectRepository;
-import com.eva.evagita.repository.TagRepository;
 import com.eva.evagita.repository.TaskRepository;
 import com.eva.evagita.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,8 +46,6 @@ class TaskOptimisticLockIntegrationTest extends PostgresIntegrationTest {
     @Autowired
     private ProjectRepository projectRepository;
 
-    @Autowired
-    private TagRepository tagRepository;
 
     @MockitoBean
     private TaskEventProducer taskEventProducer;
@@ -65,8 +62,8 @@ class TaskOptimisticLockIntegrationTest extends PostgresIntegrationTest {
         taskRepository.flush();
         projectRepository.deleteAll();
         projectRepository.flush();
-        tagRepository.deleteAll();
-        tagRepository.flush();
+
+
         userRepository.deleteAll();
         userRepository.flush();
 

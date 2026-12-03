@@ -484,43 +484,6 @@ label {
   font-weight: 600;
 }
 
-.tag-checkboxes {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.tag-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  margin: 0;
-}
-
-.tag-checkbox input {
-  width: auto;
-  min-width: auto;
-  margin: 0;
-}
-
-.task-form-section form .tag-checkbox {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  margin: 0;
-}
-
-.task-form-section form .tag-checkbox input {
-  display: inline-block;
-  width: auto;
-  min-width: 0;
-  margin: 0;
-  flex: 0 0 auto;
-}
-
 .dashboard-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1301,7 +1264,6 @@ label {
 .task-card--priority-high { border-top: 3px solid var(--color-danger); }
 .task-card--priority-medium { border-top: 3px solid var(--color-warning); }
 .task-card--priority-low { border-top: 3px solid var(--color-success); }
-.tag-card { border-top: 3px solid var(--color-primary); }
 .notifications-page { min-height: 0; }
 .workspace-page-inner { width: 100%; padding: 0; }
 .notifications-content { max-width: none; }
