@@ -19,3 +19,12 @@ export function readDocument(raw?: string | null): JSONContent | null {
     return root?.type === 'doc' && valid(root, 0) ? root : null
   } catch { return null }
 }
+
+/** Persist the supported document contract, not editor-only link metadata. */
+export function serializeDocument(node: JSONContent): string {
+  const encode = (value: JSONContent): JSONContent => ({ ...value,
+    ...(value.content ? { content: value.content.map(encode) } : {}),
+    ...(value.marks ? { marks: value.marks.map(mark => mark.type === 'link' ? { ...mark, attrs: Object.fromEntries(Object.entries(mark.attrs || {}).filter(([key]) => key !== 'title')) } : mark) } : {}),
+  })
+  return JSON.stringify(encode(node))
+}
