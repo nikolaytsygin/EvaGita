@@ -75,3 +75,11 @@
 .detail-properties > div:first-child .detail-picker { left:0; right:auto; }
 @media(min-width:600px) and (max-width:899px) { .workspace-page > .collaborative-record .detail-properties { grid-template-columns:repeat(2,minmax(0,1fr)); }.detail-properties > div:nth-child(odd) .detail-picker { left:0; right:auto; } }
 @media(max-width:599px) { .workspace-page > .collaborative-record .detail-properties { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }.detail-properties > div:nth-child(odd) .detail-picker { left:0; right:auto; }.collaborative-record .detail-value { padding:0 10px; font-size:12px; } }
+/* One quiet resource group: equal rows, distinct link and edit hit targets. */
+.collaborative-record .detail-resources { padding:0 16px; }
+.collaborative-record .detail-resource { padding:10px 0; }
+.collaborative-record .detail-resource-icon { box-sizing:border-box; width:40px; height:40px; border-radius:10px; }
+.collaborative-record .detail-resource-icon .ui-icon { width:24px; height:24px; }
+.task-editor .task-resource-label { display:flex; align-items:center; gap:8px; min-width:0; }
+.task-resource-label .ui-icon,.task-sharing-panel a > .ui-icon { width:20px; height:20px; flex-shrink:0; color:var(--color-primary); }
+.task-sharing-panel a:has(> .ui-icon) { display:inline-flex; align-items:center; gap:8px; }

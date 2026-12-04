@@ -30,6 +30,9 @@ public class Task {
     @Column(length = 2048)
     private String fileUrl;
 
+    @Column(length = 2048)
+    private String locationUrl;
+
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -179,4 +182,6 @@ public class Task {
 
     public String getFileUrl() { return fileUrl; }
     public void setFileUrl(String value) { this.fileUrl = value; }
+    public String getLocationUrl() { return locationUrl; }
+    public void setLocationUrl(String value) { locationUrl = value; }
 }

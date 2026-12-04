@@ -16,7 +16,7 @@ test('recipient accepts and changes only status with version; shared task has sa
   await panel.getByText('Со мной поделились', { exact: false }).first().click()
   await expect(panel.getByText('Приглашает Владелец.', { exact: false })).toBeVisible()
   await panel.getByRole('button', { name: 'Принять приглашение', exact: true }).click()
-  await expect(panel.getByRole('link', { name: 'Подключиться к встрече' })).toHaveAttribute('href', 'https://example.test/meet')
+  await expect(panel.getByRole('link', { name: 'Видеоконференция' })).toHaveAttribute('href', 'https://example.test/meet')
   await expect(panel.getByRole('link', { name: 'https://example.test/docs' })).toHaveAttribute('rel', 'noopener noreferrer')
   await panel.getByRole('combobox').selectOption('DONE')
   await expect(panel.getByRole('combobox')).toHaveValue('DONE')

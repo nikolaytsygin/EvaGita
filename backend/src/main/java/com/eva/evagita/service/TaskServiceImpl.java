@@ -81,6 +81,7 @@ public class TaskServiceImpl implements TaskService {
         if(task.getDescriptionDocument()!=null) { var document=TaskDescription.parse(task.getDescriptionDocument()); task.setDescriptionDocument(document.json());task.setDescription(document.text()); }
         task.setVideoConferenceUrl(normalizeLink(task.getVideoConferenceUrl()));
         task.setFileUrl(normalizeLink(task.getFileUrl()));
+        task.setLocationUrl(normalizeLink(task.getLocationUrl()));
         Task savedTask = taskRepository.save(task);
 
         publishAfterCommit(
@@ -137,6 +138,7 @@ public class TaskServiceImpl implements TaskService {
         response.setDescription(task.getDescription()); response.setDescriptionDocument(task.getDescriptionDocument()); response.setStatus(task.getStatus());
         response.setVideoConferenceUrl(task.getVideoConferenceUrl());
         response.setFileUrl(task.getFileUrl());
+        response.setLocationUrl(task.getLocationUrl());
         response.setPriority(task.getPriority()); response.setDueDate(task.getDueDate());
         response.setTaskVersion(task.getTaskVersion());
         return response;
@@ -271,6 +273,7 @@ public class TaskServiceImpl implements TaskService {
         // Missing/null optional fields from older clients preserve existing references; empty clears.
         if (task.getVideoConferenceUrl() != null) existingTask.setVideoConferenceUrl(normalizeLink(task.getVideoConferenceUrl()));
         if (task.getFileUrl() != null) existingTask.setFileUrl(normalizeLink(task.getFileUrl()));
+        if (task.getLocationUrl() != null) existingTask.setLocationUrl(normalizeLink(task.getLocationUrl()));
         existingTask.setStatus(task.getStatus());
         existingTask.setPriority(task.getPriority());
         existingTask.setDueDate(task.getDueDate());

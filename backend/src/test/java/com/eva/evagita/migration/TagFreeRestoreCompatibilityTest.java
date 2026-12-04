@@ -13,7 +13,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
 class TagFreeRestoreCompatibilityTest {
-    @ParameterizedTest @ValueSource(ints={13,14,15})
+    @ParameterizedTest @ValueSource(ints={13,14,15,16})
     void realBackupAndRestorePreservesLegacyOrTagFreeSchema(int version) throws Exception {
         String password=UUID.randomUUID().toString();
         try(var source=new PostgreSQLContainer<>("postgres:17").withDatabaseName("source").withPassword(password);
@@ -24,7 +24,8 @@ class TagFreeRestoreCompatibilityTest {
             var jdbc=new JdbcTemplate(ds);
             jdbc.update("INSERT INTO users(id,username,email,password,created_at) VALUES(1001,'restore-test','restore@example.invalid','synthetic',now())");
             jdbc.update("INSERT INTO tasks(id,title,status,priority,user_id,created_at,updated_at) VALUES(1001,'Preserve task','TODO','MEDIUM',1001,now(),now())");
-            if(version==15) jdbc.update("UPDATE tasks SET description='Rich restored text',description_document=? WHERE id=1001", "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Rich restored text\",\"marks\":[{\"type\":\"bold\"}]}]}]}");
+            if(version>=15) jdbc.update("UPDATE tasks SET description='Rich restored text',description_document=? WHERE id=1001", "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Rich restored text\",\"marks\":[{\"type\":\"bold\"}]}]}]}");
+            if(version==16) jdbc.update("UPDATE tasks SET location_url='https://maps.example.test/place' WHERE id=1001");
             if(version==13) { jdbc.update("INSERT INTO tags(id,name,user_id) VALUES(1001,'Historical tag',1001)"); jdbc.update("INSERT INTO task_tags(task_id,tag_id) VALUES(1001,1001)"); }
             Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath().getParent();
             for(var pg:new PostgreSQLContainer<?>[]{source,target}) {

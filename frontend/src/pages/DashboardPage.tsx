@@ -72,7 +72,7 @@ export default function DashboardPage() {
     if (mutation.current || task.dueDate === dueDate) return
     mutation.current = true; setMoving(true); setMoveError(''); setNotice('')
     try {
-      await updateTask(task.id, { title: task.title, description: task.description ?? '', status: task.status, priority: task.priority, projectId: task.projectId, dueDate, videoConferenceUrl: task.videoConferenceUrl, fileUrl: task.fileUrl, taskVersion: task.taskVersion })
+      await updateTask(task.id, { title: task.title, description: task.description ?? '', status: task.status, priority: task.priority, projectId: task.projectId, dueDate, videoConferenceUrl: task.videoConferenceUrl, fileUrl: task.fileUrl, locationUrl: task.locationUrl, taskVersion: task.taskVersion })
       setNotice(`Срок задачи «${task.title}» изменён.`)
       dialog.current?.close(); setMoveTask(null)
     } catch (failure) {

@@ -53,9 +53,9 @@ class EmailOutboxBackupRestoreIntegrationTest {
             original.execute("REVOKE ALL ON flyway_schema_history FROM evagita_app");
             original.execute("REVOKE DELETE ON email_outbox FROM evagita_app");
             original.execute("GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO evagita_app");
-            assertThat(flyway.info().current().getVersion().toString()).isEqualTo("15");
-            assertThat(flyway.info().applied()).hasSize(15);
-            System.out.println("BATCH25 B1 PASS: Flyway migrate/info/validate V1-V15");
+            assertThat(flyway.info().current().getVersion().toString()).isEqualTo("16");
+            assertThat(flyway.info().applied()).hasSize(16);
+            System.out.println("BATCH25 B1 PASS: Flyway migrate/info/validate V1-V16");
 
             EmailOutbox encryption=new EmailOutbox(original,k1,com.eva.evagita.SyntheticEmailKeys.fingerprint(k1));
             Map<UUID,String> secrets=new HashMap<>();
@@ -157,10 +157,10 @@ class EmailOutboxBackupRestoreIntegrationTest {
                 for(var component:schemaBefore.entrySet())
                     assertThat(schemaComponents(restored).get(component.getKey())).as("schema "+component.getKey()).isEqualTo(component.getValue());
                 Flyway check=Flyway.configure().dataSource(url(target,database),target.getUsername(),databasePassword).load();
-                check.validate();assertThat(check.info().applied()).hasSize(15);
-                assertThat(check.info().current().getVersion().toString()).isEqualTo("15");
+                check.validate();assertThat(check.info().applied()).hasSize(16);
+                assertThat(check.info().current().getVersion().toString()).isEqualTo("16");
             }
-            System.out.println("BATCH25 B4 PASS: 3 empty target DB restores, full rows/history/metadata/owners/grants match, Flyway info/validate15");
+            System.out.println("BATCH25 B4 PASS: 3 empty target DB restores, full rows/history/metadata/owners/grants match, Flyway info/validate16");
             validationChecks(original,target,smtp);
             // Validate all actual backend JPA mappings against the restored DB, with no DDL.
             var entityFactory=new org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean();

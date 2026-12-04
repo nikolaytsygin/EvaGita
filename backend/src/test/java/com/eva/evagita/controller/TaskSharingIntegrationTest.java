@@ -48,7 +48,7 @@ class TaskSharingIntegrationTest extends FlywayPostgresTestConfiguration {
         mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         String s=UUID.randomUUID().toString(); owner=user("owner"+s,true);member=user("member"+s,true);stranger=user("stranger"+s,true);
         task=new Task();task.setTitle("Private task");task.setDescription("Owner description");task.setUser(owner);
-        task.setVideoConferenceUrl("https://example.test/meeting");task.setFileUrl("https://example.test/file");task=tasks.saveAndFlush(task);
+        task.setLocationUrl("https://maps.example.test/place");task.setVideoConferenceUrl("https://example.test/meeting");task.setFileUrl("https://example.test/file");task=tasks.saveAndFlush(task);
     }
     User user(String name,boolean verified){var u=new User(name,name+"@example.test","synthetic-test-hash");u.setEmailVerified(verified);return users.saveAndFlush(u);}
     String token(User u){return "Bearer "+jwt.generateToken(u);}
@@ -71,13 +71,13 @@ class TaskSharingIntegrationTest extends FlywayPostgresTestConfiguration {
         req("PATCH",base()+"/status",member,"{\"status\":\"DONE\",\"taskVersion\":0}").andExpect(status().isNotFound());
         accept(id);accept(id);
         req("GET","/api/task-sharing/tasks",member,null).andExpect(jsonPath("$[0].description").value("Owner description"))
-            .andExpect(jsonPath("$[0].projectId").doesNotExist()).andExpect(jsonPath("$[0].tags").doesNotExist());
+            .andExpect(jsonPath("$[0].locationUrl").value("https://maps.example.test/place")).andExpect(jsonPath("$[0].projectId").doesNotExist()).andExpect(jsonPath("$[0].tags").doesNotExist());
     }
     @Test void acceptedMemberCanOnlyChangeStatusAndStaleVersionConflicts() throws Exception {
         accept(invite());
         req("PATCH",base()+"/status",member,"{\"status\":\"DONE\",\"taskVersion\":0,\"title\":\"hacked\",\"fileUrl\":\"https://evil.test\"}").andExpect(status().isNoContent());
         Task actual=tasks.findById(task.getId()).orElseThrow();assertThat(actual.getTitle()).isEqualTo("Private task");
-        assertThat(actual.getFileUrl()).isEqualTo("https://example.test/file");assertThat(actual.getStatus()).isEqualTo(TaskStatus.DONE);assertThat(actual.getOverdueCycleVersion()).isEqualTo(1);
+        assertThat(actual.getLocationUrl()).isEqualTo("https://maps.example.test/place");assertThat(actual.getFileUrl()).isEqualTo("https://example.test/file");assertThat(actual.getStatus()).isEqualTo(TaskStatus.DONE);assertThat(actual.getOverdueCycleVersion()).isEqualTo(1);
         tasks.flush();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE aggregate_id=?",Integer.class,task.getId().toString())).isEqualTo(1);
         req("PATCH",base()+"/status",member,"{\"status\":\"TODO\",\"taskVersion\":0}").andExpect(status().isConflict());

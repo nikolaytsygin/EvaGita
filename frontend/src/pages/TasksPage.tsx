@@ -38,6 +38,7 @@ const emptyForm: TaskRequest = {
   descriptionDocument: null,
   videoConferenceUrl: '',
   fileUrl: '',
+  locationUrl: '',
   status: 'TODO',
   priority: 'MEDIUM',
   dueDate: null,
@@ -210,6 +211,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         description: form.descriptionDocument ? form.description : form.description.trim(),
         videoConferenceUrl: form.videoConferenceUrl?.trim() ?? '',
         fileUrl: form.fileUrl?.trim() ?? '',
+        locationUrl: form.locationUrl?.trim() ?? '',
         dueDate: form.dueDate || null,
         projectId: form.projectId || null,
         taskVersion: editingId === null
@@ -255,6 +257,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       descriptionDocument: task.descriptionDocument ?? null,
       videoConferenceUrl: task.videoConferenceUrl ?? '',
       fileUrl: task.fileUrl ?? '',
+      locationUrl: task.locationUrl ?? '',
       status: task.status,
       priority: task.priority,
       dueDate: task.dueDate,
@@ -331,6 +334,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
         descriptionDocument: currentTask.descriptionDocument ?? null,
         videoConferenceUrl: currentTask.videoConferenceUrl ?? '',
         fileUrl: currentTask.fileUrl ?? '',
+        locationUrl: currentTask.locationUrl ?? '',
         status: currentTask.status,
         priority: currentTask.priority,
         dueDate: currentTask.dueDate,
@@ -505,14 +509,20 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           </label>
 
           <label className="task-link-field">
-            Видеоконференция
+            <span className="task-resource-label"><UiIcon name="video" />Видеоконференция</span>
             <span><HttpUrlInput value={form.videoConferenceUrl ?? ''} label="Ссылка на видеоконференцию" onChange={value => setForm({ ...form, videoConferenceUrl: value })} />
               <small>Необязательно. Ссылка для подключения к встрече.</small></span>
           </label>
           <label className="task-link-field">
-            Файл в хранилище
-            <span><HttpUrlInput value={form.fileUrl ?? ''} label="Ссылка на файл" onChange={value => setForm({ ...form, fileUrl: value })} />
+            <span className="task-resource-label"><UiIcon name="material" />Материал</span>
+            <span><HttpUrlInput value={form.fileUrl ?? ''} label="Ссылка на материал" onChange={value => setForm({ ...form, fileUrl: value })} />
               <small>Необязательно. Доступ к файлу настраивается в самом хранилище.</small></span>
+          </label>
+
+          <label className="task-link-field">
+            <span className="task-resource-label"><UiIcon name="place" />Место</span>
+            <span><HttpUrlInput value={form.locationUrl ?? ''} label="Ссылка на место" placeholder="Ссылка на карту или геопозицию" onChange={value => setForm({ ...form, locationUrl: value })} />
+              <small>Необязательно. Ссылка на карту или геопозицию.</small></span>
           </label>
 
           {editingId === null && <label className="task-link-field">Участники<span><input type="text" aria-label="Email участников" placeholder="friend@example.com, colleague@example.com" value={participantInput} onChange={event => setParticipantInput(event.target.value)} /><small>До 20 адресов через запятую. Подтверждённые пользователи смогут принять приглашение в разделе «Задачи». {emailDeliveryAvailable ? 'Почтовое уведомление отправляется через очередь.' : 'Почтовая отправка пока не подключена.'}</small></span></label>}

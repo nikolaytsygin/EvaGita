@@ -17,6 +17,8 @@ public class TaskResponse {
 
     private String fileUrl;
 
+    private String locationUrl;
+
     private TaskStatus status;
     private TaskPriority priority;
     private LocalDate dueDate;
@@ -116,4 +118,6 @@ public class TaskResponse {
 
     public String getFileUrl() { return fileUrl; }
     public void setFileUrl(String value) { this.fileUrl = value; }
+    public String getLocationUrl() { return locationUrl; }
+    public void setLocationUrl(String value) { locationUrl = value; }
 }

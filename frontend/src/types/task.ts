@@ -6,6 +6,7 @@ export interface Task {
   id: number
   title: string
   videoConferenceUrl?: string | null
+  locationUrl?: string | null
   fileUrl?: string | null
   descriptionDocument?: string | null
   description: string | null
@@ -22,6 +23,7 @@ export interface TaskRequest {
   participantEmails?: string[]
   title: string
   videoConferenceUrl?: string | null
+  locationUrl?: string | null
   fileUrl?: string | null
   descriptionDocument?: string | null
   description: string

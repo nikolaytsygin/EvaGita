@@ -16,9 +16,9 @@ import './task-detail.css'
 const statuses = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Выполнено' }
 const priorities = { LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий' }
 type Property = 'dueDate' | 'priority' | 'projectId' | 'status'
-type Content = 'description' | 'videoConferenceUrl' | 'fileUrl'
+type Content = 'description' | 'videoConferenceUrl' | 'fileUrl' | 'locationUrl'
 type Field = Property | Content
-const isContent = (field: Field | null): field is Content => field === 'description' || field === 'videoConferenceUrl' || field === 'fileUrl'
+const isContent = (field: Field | null): field is Content => field === 'description' || field === 'videoConferenceUrl' || field === 'fileUrl' || field === 'locationUrl'
 export default function TaskRecord({ task, projects, catalogsLoading, onEdit, onSaved }: { task: Task; projects: Project[]; catalogsLoading: boolean; onEdit: () => void; onSaved: (task: Task) => void }) {
   const [field, setField] = useState<Field | null>(null)
   const [date, setDate] = useState('')
@@ -63,7 +63,7 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
     if (flight.current || conflict) return
     flight.current = true; setBusy(true); setError(''); setNotice('')
     try {
-      const saved = await updateTask(task.id, { title: task.title, description: task.description || '', descriptionDocument: task.descriptionDocument, status: task.status, priority: task.priority, dueDate: task.dueDate, projectId: task.projectId, videoConferenceUrl: task.videoConferenceUrl, fileUrl: task.fileUrl, taskVersion: task.taskVersion, ...patch })
+      const saved = await updateTask(task.id, { title: task.title, description: task.description || '', descriptionDocument: task.descriptionDocument, status: task.status, priority: task.priority, dueDate: task.dueDate, projectId: task.projectId, videoConferenceUrl: task.videoConferenceUrl, fileUrl: task.fileUrl, locationUrl: task.locationUrl, taskVersion: task.taskVersion, ...patch })
       onSaved(saved)
       close(); setNotice('Изменения сохранены.')
     } catch (failure) {
@@ -90,12 +90,12 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
   </div>
   const pencil = (key: Content, label: string) => <button type="button" className="detail-edit" aria-label={`Изменить: ${label}`} title={`Изменить: ${label}`} disabled={busy || isContent(field)} onClick={event => editContent(key, event.currentTarget)}><UiIcon name="edit" /></button>
   const editor = (key: Content, label: string) => field === key && key !== 'description' && <form className="detail-inline-editor" aria-label={`Редактирование: ${label}`} onSubmit={event => { event.preventDefault(); void save({ [key]: draft.trim() }) }}>
-    <HttpUrlInput autoFocus disabled={busy} value={draft} label={label} onChange={setDraft} />
+    <HttpUrlInput placeholder={key === 'locationUrl' ? 'Ссылка на карту или геопозицию' : undefined} autoFocus disabled={busy} value={draft} label={label} onChange={setDraft} />
     <div className="detail-inline-actions"><button type="submit" disabled={busy || conflict}>{busy ? 'Сохраняем…' : 'Сохранить'}</button><button type="button" disabled={busy} onClick={close}>Отмена</button></div>
   </form>
-  const resource = (key: 'videoConferenceUrl' | 'fileUrl', title: string) => {
+  const resource = (key: 'videoConferenceUrl' | 'fileUrl' | 'locationUrl', title: string) => {
     const href = task[key] && httpHref(task[key])
-    const contents = <><span className="detail-resource-icon" aria-hidden="true">{key === 'videoConferenceUrl' ? '▷' : '▱'}</span><span className="detail-resource-label"><strong>{title}</strong><small>{href ? new URL(href).hostname : 'Добавить ссылку'}</small></span></>
+    const contents = <><span className="detail-resource-icon" aria-hidden="true"><UiIcon name={key === 'videoConferenceUrl' ? 'video' : key === 'fileUrl' ? 'material' : 'place'} /></span><span className="detail-resource-label"><strong>{title}</strong><small>{href ? new URL(href).hostname : 'Добавить ссылку'}</small></span></>
     return <div className={`detail-resource${field === key ? ' detail-resource--editing' : ''}`}>
       <div className="detail-resource-row">{href ? <a className="detail-resource-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Открыть: ${title.toLowerCase()}`}>{contents}</a> : <button type="button" className="detail-resource-empty" disabled={busy || isContent(field)} onClick={event => editContent(key, event.currentTarget)}>{contents}</button>}{pencil(key, title.toLowerCase())}</div>
       {editor(key, title)}
@@ -108,7 +108,7 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
     <dl ref={properties} className="detail-properties" aria-label="Параметры задачи">{([['status', 'Статус', statuses[task.status]], ['dueDate', 'Срок', task.dueDate ? task.dueDate.split('-').reverse().join('.') : 'Без срока'], ['priority', 'Приоритет', priorities[task.priority]], ['projectId', 'Проект', projects.find(project => project.id === task.projectId)?.name || 'Без проекта']] as const).map(([key, label, value]) => <div key={key} data-property={key}><dt>{label}</dt><dd>{control(key, label.toLowerCase(), value)}{picker(key)}</dd></div>)}</dl>
     <div className="detail-body"><div className="detail-content"><section className="detail-description-section"><div className="detail-section-heading"><h2>Описание</h2>{pencil('description', 'описание')}</div>{task.description || task.descriptionDocument ? <DescriptionView text={task.description} document={task.descriptionDocument} /> : <button type="button" className="detail-empty-action" disabled={busy || isContent(field)} onClick={event => editContent('description', event.currentTarget)}>Добавить описание</button>}</section>
     {field !== 'description' && busy && <p role="status">Сохраняем…</p>}{field !== 'description' && notice && <p role="status" className="detail-notice">{notice}</p>}{field !== 'description' && error && <div role="alert" className="detail-error"><p>{error}</p><button type="button" disabled={busy} onClick={() => void reload()}>Обновить карточку</button></div>}
-    <section className="detail-resources"><h2>Ссылки и материалы</h2>{resource('videoConferenceUrl', 'Видеоконференция')}{resource('fileUrl', 'Файл в хранилище')}</section>
+    <section className="detail-resources" aria-label="Ресурсы задачи">{resource('videoConferenceUrl', 'Видеоконференция')}{resource('fileUrl', 'Материал')}{resource('locationUrl', 'Место')}</section>
     </div><TaskParticipants taskId={task.id} /></div>
   </article>
 }
