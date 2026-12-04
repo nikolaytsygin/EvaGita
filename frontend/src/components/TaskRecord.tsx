@@ -14,6 +14,7 @@ import type { Project } from '../types/project'
 const DescriptionEditor = lazy(() => import('./description/DescriptionEditor'))
 import DescriptionView from './description/DescriptionView'
 import './task-detail.css'
+import './compact-sharing.css'
 const statuses = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Выполнено' }
 const priorities = { LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий' }
 type Property = 'dueDate' | 'priority' | 'projectId' | 'status'

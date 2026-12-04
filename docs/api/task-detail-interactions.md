@@ -41,3 +41,7 @@ Owner card shows three equal rows without a visible group heading: Видеок�
 ## Единая страница задачи — 4 декабря2026
 
 Owner detail следует порядку composer: описание,4metadata controls,3resource cards,полноширинные участники. Due date использует тот же DateInput/native top-layer popover и сохраняется сразу после выбора; disabled при in-flight/content draft. Существующий большой rich editor открывается карандашом, сохраняет plain/document и409/draft protections. Общий modal page lock для editor/task form/revocation сохраняет и восстанавливает body/root styles и scroll position, поддерживает вложенные locks. API, schemaV16, permissions, notify flag и безопасные URL anchors неизменны.
+
+## Компактный roster и resource rail — 4 декабря2026
+
+Три resource links объединены в общую панель, отдельные safe anchors и pencil edits сохранены. Owner participants по-прежнему загружаются целиком тем же GET; на клиенте видны первые6активных PENDING/ACCEPTED, Показать всех/Свернуть меняет только локальное представление без API-записей. Счётчик отражает весь active list; invite/revoke/notify/лимит20/authorization не меняются. Compact email/state/remove rows, invite справа (phonebelow), короткая строка прав. Фокус после удаления отсутствующей строки возвращается к заголовку списка. СхемаV16/backend/outbox неизменны.

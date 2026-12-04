@@ -1,0 +1,37 @@
+/* One rail for resources, one compact roster/invite panel. */
+.collaborative-record .detail-resources { gap:0; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface); padding:12px 0; align-items:start; }
+.collaborative-record .detail-resources .detail-resource,.collaborative-record .detail-resources .detail-resource:last-child { padding:0 16px; border:0; border-radius:0; background:none; }
+.collaborative-record .detail-resources .detail-resource + .detail-resource { border-left:1px solid var(--color-border); }
+.collaborative-record .detail-resources .detail-resource-row { min-height:58px; }
+.collaborative-record .collaborative-sharing.compact-sharing { padding:20px; }
+.compact-sharing-main { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:24px; }
+.compact-roster { min-width:0; }
+.compact-roster-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 14px; margin-bottom:12px; }
+.collaborative-record .compact-sharing .compact-roster-heading h2 { margin:0; font-size:17px; line-height:1.4; }
+.compact-roster-heading h2:focus { outline:2px solid var(--color-primary); outline-offset:4px; }
+.compact-roster-heading h2 small { display:inline-flex; align-items:center; justify-content:center; min-width:24px; padding:2px 6px; margin-left:6px; border:1px solid var(--color-border); border-radius:6px; font-size:12px; font-weight:500; }
+.compact-owner { flex-shrink:0; padding:5px 8px; border:1px solid var(--color-border); border-radius:6px; color:var(--color-text-secondary); font-size:11px; }
+.collaborative-record .compact-sharing .compact-roster-list { display:block; list-style:none; padding:0; margin:0; }
+.collaborative-record .compact-sharing .compact-roster-list li { display:grid; grid-template-columns:30px minmax(0,1fr) auto 24px; align-items:center; gap:10px; min-height:56px; padding:10px 0; margin:0; border:0; border-bottom:1px solid var(--color-border); border-radius:0; background:none; }
+.collaborative-record .compact-sharing .compact-roster-list li:last-child { border-bottom:0; }
+.collaborative-record .compact-sharing .compact-roster-list strong { min-width:0; font-size:12px; font-weight:500; overflow-wrap:anywhere; }
+.compact-sharing .participant-avatar { width:30px; height:30px; font-size:11px; }
+.participant-state { display:inline-flex; justify-self:start; max-width:100%; padding:5px 7px; border-radius:6px; font-size:10px; line-height:1.3; color:var(--color-text-secondary); overflow-wrap:anywhere; }
+.participant-state--accepted { color:var(--color-primary); background:color-mix(in srgb,var(--color-primary) 12%,transparent); }
+.participant-state--pending { color:var(--priority-medium,#e1c77b); background:color-mix(in srgb,var(--priority-medium,#e1c77b) 12%,transparent); }
+.collaborative-record .compact-sharing .participant-remove { display:flex; align-items:center; justify-content:center; min-width:24px; min-height:30px; padding:0; margin:0; font-size:22px; }
+.compact-roster-toggle { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:12px; color:var(--color-text-muted); font-size:11px; }
+.compact-roster-toggle button { padding:4px 0; margin:0; min-height:28px; background:none; color:var(--color-primary); text-decoration:underline; text-underline-offset:3px; font-size:12px; }
+.collaborative-record .compact-sharing .compact-invite { display:flex; flex-direction:column; align-items:stretch; align-self:stretch; gap:12px; padding:0 0 0 24px; border:0; border-left:1px solid var(--color-border); min-width:0; }
+.collaborative-record .compact-sharing .compact-invite h3 { margin:0; font-size:17px; line-height:1.4; }
+.compact-invite-controls { display:flex; align-items:stretch; gap:8px; min-width:0; }
+.collaborative-record .compact-sharing .compact-invite-controls label { display:block; flex:1; min-width:0; }
+.collaborative-record .compact-sharing .compact-invite-controls input { box-sizing:border-box; width:100%; min-width:0; min-height:42px; font-size:12px; }
+.collaborative-record .compact-sharing .compact-invite-controls button { flex-shrink:0; margin:0; padding:10px 12px; min-height:42px; font-size:12px; }
+.compact-invite > small { font-size:11px; line-height:1.4; color:var(--color-text-muted); }
+.collaborative-record .compact-sharing .compact-sharing-rights { display:flex; gap:10px; align-items:start; max-width:none; border:0; border-top:1px solid var(--color-border); margin:16px 0 0; padding:14px 0 0; color:var(--color-text-secondary); font-size:12px; line-height:1.5; }
+.compact-sharing-rights .ui-icon { width:19px; height:19px; flex-shrink:0; color:var(--color-primary); }
+.compact-sharing-feedback { margin:12px 0 0; font-size:12px; }.compact-sharing-feedback[role=alert] { color:var(--color-danger); }
+@media(max-width:1199px) { .compact-sharing-main { grid-template-columns:minmax(0,1fr); gap:18px; }.collaborative-record .compact-sharing .compact-invite { padding:18px 0 0; border-left:0; border-top:1px solid var(--color-border); }.compact-invite-controls { max-width:650px; } }
+@media(max-width:1100px) { .collaborative-record .detail-resources { padding:0 14px; }.collaborative-record .detail-resources .detail-resource,.collaborative-record .detail-resources .detail-resource:last-child { padding:10px 0; }.collaborative-record .detail-resources .detail-resource + .detail-resource { border-left:0; border-top:1px solid var(--color-border); } }
+@media(max-width:599px) { .collaborative-record .collaborative-sharing.compact-sharing { padding:16px; }.compact-roster-heading { margin-bottom:8px; }.collaborative-record .compact-sharing .compact-roster-list li { grid-template-columns:30px minmax(0,1fr) 24px; gap:4px 10px; min-height:65px; }.compact-roster-list .participant-avatar { grid-column:1; grid-row:1 / 3; }.compact-roster-list strong { grid-column:2; grid-row:1; }.compact-roster-list .participant-state { grid-column:2; grid-row:2; }.compact-roster-list .participant-remove { grid-column:3; grid-row:1 / 3; }.compact-owner { font-size:10px; }.collaborative-record .compact-sharing .compact-invite-controls button { padding-inline:10px; }.collaborative-record .compact-sharing .compact-invite-controls input { padding-inline:8px; } }

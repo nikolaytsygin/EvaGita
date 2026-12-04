@@ -1,5 +1,6 @@
-type Name = 'edit' | 'delete' | 'settings' | 'logout' | 'filter' | 'video' | 'material' | 'place'
+type Name = 'edit' | 'delete' | 'settings' | 'logout' | 'filter' | 'video' | 'material' | 'place' | 'info'
 const paths: Record<Name, string> = {
+  info: 'M12 16v-4m0-4v.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
   video: 'M15 8l6-3v14l-6-3M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',
   material: 'M12 3H5v18h7M12 3l5 5h-5V3M17 8v3M15 16v4a3 3 0 0 0 6 0v-5a2 2 0 0 0-4 0v5a1 1 0 0 0 2 0v-4',
   place: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0zM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
