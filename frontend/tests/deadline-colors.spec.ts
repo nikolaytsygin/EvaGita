@@ -1,3 +1,4 @@
+import { chooseDate } from './task-control.helpers'
 import { test, expect } from '@playwright/test'
 import { dashboardFixture, installDashboardMocks, tasksFixture } from './dashboard.fixture'
 
@@ -40,7 +41,7 @@ test('moving or clearing the deadline recalculates the color after the server re
   for (const [date, expected] of [['2026-11-08', 'soon'], ['2026-11-07', 'urgent'], ['', 'neutral']]) {
     await card.getByRole('button', { name: /Перенести задачу/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Перенести задачу', exact: true })
-    await dialog.getByLabel('Новый срок', { exact: true }).fill(date)
+    await chooseDate(page, dialog.getByLabel('Новый срок', { exact: true }), date)
     await dialog.getByRole('button', { name: 'Перенести', exact: true }).click()
     await expect(dialog).not.toBeVisible()
     await expect(card).toHaveAttribute('data-deadline', expected)

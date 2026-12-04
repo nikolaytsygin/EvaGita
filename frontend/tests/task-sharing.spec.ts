@@ -18,8 +18,8 @@ test('recipient accepts and changes only status with version; shared task has sa
   await panel.getByRole('button', { name: 'Принять приглашение', exact: true }).click()
   await expect(panel.getByRole('link', { name: 'Видеоконференция' })).toHaveAttribute('href', 'https://example.test/meet')
   await expect(panel.getByRole('link', { name: 'https://example.test/docs' })).toHaveAttribute('rel', 'noopener noreferrer')
-  await panel.getByRole('combobox').selectOption('DONE')
-  await expect(panel.getByRole('combobox')).toHaveValue('DONE')
+  await panel.getByRole('combobox').click(); await page.getByRole('option', {name:'Выполнено',exact:true}).click()
+  await expect(panel.getByRole('combobox')).toContainText('Выполнено')
   await expect(panel.getByRole('button', { name: /Удалить|Изменить задачу/ })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('shared-task.png'), fullPage: true })
@@ -73,9 +73,9 @@ test('recipient sees load and conflict errors and can retry without a false succ
   await expect(panel.getByRole('alert')).toContainText('Не удалось загрузить')
   fail = false
   await panel.getByRole('button', { name: 'Обновить общие задачи' }).click()
-  await panel.getByRole('combobox').selectOption('DONE')
+  await panel.getByRole('combobox').click(); await page.getByRole('option', {name:'Выполнено',exact:true}).click()
   await expect(panel.getByRole('alert')).toContainText('Обнови список')
-  await expect(panel.getByRole('combobox')).toHaveValue('TODO')
+  await expect(panel.getByRole('combobox')).toContainText('К выполнению')
 })
 
 test('successful acceptance is not reported as failed when the following reload fails', async ({ page }) => {

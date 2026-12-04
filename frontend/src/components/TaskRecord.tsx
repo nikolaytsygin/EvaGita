@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { Link } from 'react-router-dom'
 import LinkifiedText from './LinkifiedText'
-import DateInput from './DateInput'
+import { TaskCalendar } from './DateInput'
+import TaskSelect from './TaskSelect'
 import TaskParticipants from './TaskParticipants'
 import HttpUrlInput from './HttpUrlInput'
 import UiIcon from './UiIcon'
@@ -21,8 +22,6 @@ type Field = Property | Content
 const isContent = (field: Field | null): field is Content => field === 'description' || field === 'videoConferenceUrl' || field === 'fileUrl' || field === 'locationUrl'
 export default function TaskRecord({ task, projects, catalogsLoading, onEdit, onSaved }: { task: Task; projects: Project[]; catalogsLoading: boolean; onEdit: () => void; onSaved: (task: Task) => void }) {
   const [field, setField] = useState<Field | null>(null)
-  const [date, setDate] = useState('')
-  const [query, setQuery] = useState('')
   const [draft, setDraft] = useState('')
   const [conflict, setConflict] = useState(false)
   const properties = useRef<HTMLDListElement>(null)
@@ -52,8 +51,7 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
   function close() { restoreFocus.current = true; setField(null); setError(''); setConflict(false) }
   function open(next: Field, button: HTMLButtonElement) {
     if (busy || isContent(field)) return
-    trigger.current = button; setField(field === next ? null : next); setError(''); setNotice(''); setQuery(''); setConflict(false)
-    setDate(task.dueDate || '')
+    trigger.current = button; setField(field === next ? null : next); setError(''); setNotice(''); setConflict(false)
   }
   function editContent(next: Content, button: HTMLButtonElement) {
     if (busy || isContent(field)) return
@@ -81,13 +79,10 @@ export default function TaskRecord({ task, projects, catalogsLoading, onEdit, on
     catch { setError('Не удалось обновить карточку.') }
     finally { flight.current = false; setBusy(false) }
   }
-  const control = (key: Property, label: string, value: React.ReactNode) => <button type="button" className={`detail-value ${key === 'priority' ? `detail-priority--${task.priority.toLowerCase()}` : key === 'status' ? 'detail-value--status' : ''}`} title={typeof value === 'string' ? value : undefined} aria-label={`Изменить: ${label}`} aria-expanded={field === key} disabled={busy || isContent(field) || (catalogsLoading && key === 'projectId')} onClick={event => open(key, event.currentTarget)}><span className="detail-value-text">{value}</span><span aria-hidden="true">⌄</span></button>
-  const picker = (key: Property) => field === key && <div className="detail-picker" role="group" aria-label={`Выбор: ${key}`} onKeyDown={event => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); close() } }}>
-    {key === 'dueDate' && <><DateInput value={date} onChange={setDate} label="Новый срок" /><div className="detail-picker-actions"><button type="button" disabled={busy} onClick={() => void save({ dueDate: null })}>Без срока</button><button type="button" disabled={busy || !date} onClick={() => void save({ dueDate: date })}>Применить</button></div></>}
-    {(key === 'priority' || key === 'status') && <div role="listbox" aria-label={key === 'priority' ? 'Новый приоритет' : 'Новый статус'} className="detail-choice-list">{Object.entries(key === 'priority' ? priorities : statuses).map(([id, name]) => <button autoFocus={task[key] === id} type="button" role="option" aria-selected={task[key] === id} className={key === 'priority' ? `detail-priority--${id.toLowerCase()}` : ''} disabled={busy} key={id} onClick={() => void save({ [key]: id })}>{name}{task[key] === id ? ' ✓' : ''}</button>)}</div>}
-    {key === 'projectId' && <><input autoFocus aria-label="Найти проект" placeholder="Найти проект" value={query} onChange={event => setQuery(event.target.value)} /><div className="detail-options"><button type="button" disabled={busy} onClick={() => void save({ projectId: null })}>Без проекта</button>{projects.filter(project => project.name.toLowerCase().includes(query.toLowerCase())).map(project => <button type="button" disabled={busy} key={project.id} onClick={() => void save({ projectId: project.id })}>{project.name}{task.projectId === project.id ? ' ✓' : ''}</button>)}</div></>}
-    <button type="button" className="detail-picker-close" disabled={busy} onClick={close}>Отмена</button>
-  </div>
+  const control = (key: Property, label: string, value: React.ReactNode) => key !== 'dueDate'
+    ? <TaskSelect label={`Изменить: ${label}`} disabled={busy || isContent(field) || (catalogsLoading && key === 'projectId')} search={key === 'projectId'} value={String(task[key] ?? '')} options={key === 'projectId' ? [{value:'',label:'Без проекта'},...projects.map(p => ({value:String(p.id),label:p.name}))] : Object.entries(key === 'priority' ? priorities : statuses).map(([value,label]) => ({value,label,tone:key === 'priority' ? `detail-priority--${value.toLowerCase()}` : ''}))} onChange={value => void save({[key]:key === 'projectId' ? value ? Number(value) : null : value})} />
+    : <button type="button" className="detail-value" aria-label={`Изменить: ${label}`} aria-expanded={field === key} disabled={busy || isContent(field)} onClick={event => open(key, event.currentTarget)}><span className="detail-value-text">{value}</span><span aria-hidden="true">⌄</span></button>
+  const picker = (key: Property) => key === 'dueDate' && field === key && <div className="detail-picker"><TaskCalendar value={task.dueDate || ''} label="Новый срок" onChange={value => void save({dueDate:value || null})} /><button type="button" className="detail-picker-close" onClick={close}>Отмена</button></div>
   const pencil = (key: Content, label: string) => <button type="button" className="detail-edit" aria-label={`Изменить: ${label}`} title={`Изменить: ${label}`} disabled={busy || isContent(field)} onClick={event => editContent(key, event.currentTarget)}><UiIcon name="edit" /></button>
   const editor = (key: Content, label: string) => field === key && key !== 'description' && <form className="detail-inline-editor" aria-label={`Редактирование: ${label}`} onSubmit={event => { event.preventDefault(); void save({ [key]: draft.trim() }) }}>
     <HttpUrlInput placeholder={key === 'locationUrl' ? 'Ссылка на карту или геопозицию' : undefined} autoFocus disabled={busy} value={draft} label={label} onChange={setDraft} />

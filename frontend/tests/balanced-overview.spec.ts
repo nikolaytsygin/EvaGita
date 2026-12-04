@@ -41,7 +41,7 @@ for (const [width, height] of [[1366, 768], [1600, 1000], [1024, 900], [360, 800
       await create.click()
       const editor = page.getByRole('dialog', { name: 'Создать задачу' })
       await expect(editor).toBeVisible()
-      await expect(editor.getByLabel('Срок выполнения', { exact: true })).toHaveValue('')
+      await expect(editor.getByLabel('Срок выполнения', { exact: true })).toContainText('Без срока')
       await page.keyboard.press('Escape')
     })
   }

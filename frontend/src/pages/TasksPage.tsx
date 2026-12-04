@@ -4,6 +4,8 @@ import LinkifiedText from '../components/LinkifiedText'
 import HttpUrlInput from '../components/HttpUrlInput'
 import DateInput from '../components/DateInput'
 import UiIcon from '../components/UiIcon'
+import TaskSelect from '../components/TaskSelect'
+import '../components/task-composer.css'
 import TaskRecord from '../components/TaskRecord'
 import DescriptionField from '../components/description/DescriptionField'
 import ActionMenu from '../components/ActionMenu'
@@ -65,6 +67,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   const [groupBy, setGroupBy] = useState('none')
   const dialog = useRef<HTMLDialogElement>(null)
   const dialogTitle = useId()
+  const formId = useId()
   const [editorOpen, setEditorOpen] = useState(() => searchParams.get('create') === '1')
   const [editorDirty, setEditorDirty] = useState(false)
   const [tasks, setTasks] = useState<Task[]>([])
@@ -74,6 +77,8 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
     return searchParams.get('create') === '1' && date === searchParams.get('dueDateTo') && /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? { ...emptyForm, dueDate: date } : emptyForm
   })
   const [participantInput, setParticipantInput] = useState('')
+  const [participantEmails, setParticipantEmails] = useState<string[]>([])
+  const [participantError, setParticipantError] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingTaskVersion, setEditingTaskVersion] = useState<number | null>(null)
 
@@ -178,6 +183,14 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
     await loadTasks()
   }
 
+  function addParticipants() {
+    const incoming = participantInput.split(/[,;\s]+/).filter(Boolean).map(email => email.toLowerCase())
+    const all = Array.from(new Set([...participantEmails,...incoming]))
+    const check = document.createElement('input'); check.type = 'email'
+    if (!incoming.length || all.length > 20 || incoming.some(email => { check.value = email; return email.length > 254 || !check.checkValidity() })) { setParticipantError('Укажи корректный email. Можно добавить до 20 участников.'); return }
+    setParticipantEmails(all); setParticipantInput(''); setParticipantError(''); setEditorDirty(true)
+  }
+
   const handleSubmit = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault()
     if (saveInFlight.current) return
@@ -187,11 +200,12 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
       return
     }
 
-    const participantEmails = participantInput.split(/[,;\s]+/).filter(Boolean)
-    if (editingId === null && participantEmails.length) {
+    if ((form.descriptionDocument?.length || 0) > 200000 || form.description.length > 100000) { setError('Описание слишком большое. Сократите текст или форматирование.'); return }
+    const addresses = Array.from(new Set([...participantEmails, ...participantInput.split(/[,;\s]+/).filter(Boolean)].map(email => email.toLowerCase())))
+    if (editingId === null && addresses.length) {
       const emailCheck = document.createElement('input')
       emailCheck.type = 'email'
-      if (participantEmails.length > 20 || participantEmails.some(email => {
+      if (addresses.length > 20 || addresses.some(email => {
         emailCheck.value = email
         return email.length > 254 || !emailCheck.checkValidity()
       })) {
@@ -219,7 +233,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           : editingTaskVersion ?? undefined,
       }
 
-      if (editingId === null) request.participantEmails = participantEmails
+      if (editingId === null) request.participantEmails = addresses
       const savedTask = editingId === null
         ? await createTask(request)
         : await updateTask(editingId, request)
@@ -304,6 +318,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
   const handleReset = () => {
     setForm(emptyForm)
+    setParticipantInput(''); setParticipantEmails([]); setParticipantError('')
     setEditingId(null)
     setEditingTaskVersion(null)
     setConflictTaskId(null)
@@ -402,11 +417,11 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
       {!dashboard && !detailTask && <SharedTasks />}
 
-      <dialog ref={dialog} className="task-form-section workspace-card task-editor" aria-labelledby={dialogTitle}
+      <dialog ref={dialog} className="task-form-section workspace-card task-editor task-composer" aria-labelledby={dialogTitle}
         onKeyDown={(event) => {
           if (event.key !== 'Tab') return
           const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href]',
+            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [contenteditable=true], summary, a[href]',
           )).filter(control => control.getClientRects().length > 0 && !control.closest('[inert]'))
           const first = controls[0], last = controls.at(-1)
           if (event.shiftKey && document.activeElement === first) {
@@ -423,7 +438,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           {editingId === null ? 'Создать задачу' : 'Редактирование задачи'}
         </h2>
 
-        <form onSubmit={handleSubmit} onChange={() => setEditorDirty(true)}>
+        <form id={formId} onSubmit={handleSubmit} onChange={() => setEditorDirty(true)}>
           <label>
             Название
             <input
@@ -439,75 +454,15 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
             />
           </label>
 
-          <DescriptionField title={form.title} text={form.description} document={form.descriptionDocument} onChange={(description, descriptionDocument) => { setForm({ ...form, description, descriptionDocument }); setEditorDirty(true) }} />
+          {editorOpen && <DescriptionField key={`${editingId}-${editingTaskVersion}`} title={form.title} text={form.description} document={form.descriptionDocument} onChange={(description, descriptionDocument) => { setForm({ ...form, description, descriptionDocument }); setEditorDirty(true) }} />}
 
-          <label>
-            Статус
-            <select
-              value={form.status}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  status: event.target.value as TaskStatus,
-                })
-              }
-            >
-              <option value="TODO">К выполнению</option>
-              <option value="IN_PROGRESS">В работе</option>
-              <option value="DONE">Выполнено</option>
-            </select>
-          </label>
-
-          <label>
-            Приоритет
-            <select
-              value={form.priority}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  priority: event.target.value as TaskPriority,
-                })
-              }
-            >
-              <option value="LOW">Низкий</option>
-              <option value="MEDIUM">Средний</option>
-              <option value="HIGH">Высокий</option>
-            </select>
-          </label>
-
-          <label>
-            Срок выполнения
-            <DateInput label="Срок выполнения" value={form.dueDate ?? ''} onChange={(value) => setForm({ ...form, dueDate: value || null })} />
-          </label>
-
-          <label>
-            Проект
-            <select
-              value={form.projectId ?? ''}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  projectId: event.target.value
-                    ? Number(event.target.value)
-                    : null,
-                })
-              }
-              disabled={projectsLoading}
-            >
-              <option value="">
-                {projectsLoading
-                  ? 'Загрузка проектов…'
-                  : 'Без проекта'}
-              </option>
-
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
+          <div className="composer-properties">
+            <div><span className="composer-label">Статус</span><TaskSelect label="Статус" value={form.status} options={Object.entries(statusLabels).map(([value,label]) => ({value,label}))} onChange={value => { setForm({...form,status:value as TaskStatus}); setEditorDirty(true) }} /></div>
+            <div><span className="composer-label">Приоритет</span><TaskSelect label="Приоритет" value={form.priority} options={Object.entries(priorityLabels).map(([value,label]) => ({value,label,tone:`detail-priority--${value.toLowerCase()}`}))} onChange={value => { setForm({...form,priority:value as TaskPriority}); setEditorDirty(true) }} /></div>
+            <div><span className="composer-label">Срок выполнения</span><DateInput label="Срок выполнения" value={form.dueDate ?? ''} onChange={value => { setForm({...form,dueDate:value || null}); setEditorDirty(true) }} /></div>
+            <div><span className="composer-label">Проект</span><TaskSelect label="Проект" search disabled={projectsLoading} value={String(form.projectId ?? '')} options={[{value:'',label:'Без проекта'},...projects.map(p => ({value:String(p.id),label:p.name}))]} onChange={value => { setForm({...form,projectId:value ? Number(value) : null}); setEditorDirty(true) }} /></div>
+          </div>
+          <div className="composer-resources">
           <label className="task-link-field">
             <span className="task-resource-label"><UiIcon name="video" />Видеоконференция</span>
             <span><HttpUrlInput value={form.videoConferenceUrl ?? ''} label="Ссылка на видеоконференцию" onChange={value => setForm({ ...form, videoConferenceUrl: value })} />
@@ -525,12 +480,14 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
               <small>Необязательно. Ссылка на карту или геопозицию.</small></span>
           </label>
 
-          {editingId === null && <label className="task-link-field">Участники<span><input type="text" aria-label="Email участников" placeholder="friend@example.com, colleague@example.com" value={participantInput} onChange={event => setParticipantInput(event.target.value)} /><small>До 20 адресов через запятую. Подтверждённые пользователи смогут принять приглашение в разделе «Задачи». {emailDeliveryAvailable ? 'Почтовое уведомление отправляется через очередь.' : 'Почтовая отправка пока не подключена.'}</small></span></label>}
+          </div>
+          {editingId === null && <section className="composer-participants" aria-label="Участники"><span className="composer-label">Участники</span><div className="composer-invite-input"><input type="text" aria-label="Email участников" placeholder="Добавить участника по email" value={participantInput} onChange={event => { setParticipantInput(event.target.value); setParticipantError('') }} onKeyDown={event => { if(event.key === 'Enter') { event.preventDefault(); addParticipants() } }} /><button type="button" onClick={addParticipants}>Добавить</button></div>{participantError && <p role="alert">{participantError}</p>}<ul className="composer-invite-list">{participantEmails.map(email => <li key={email}><span className="participant-avatar" aria-hidden="true">{email.slice(0,2).toUpperCase()}</span><div><strong>{email}</strong><small>Приглашение подготовлено</small></div><button type="button" aria-label={`Убрать приглашение: ${email}`} onClick={() => { setParticipantEmails(participantEmails.filter(value => value !== email)); setEditorDirty(true) }}>×</button></li>)}</ul><small>До 20 адресов. Приглашения будут отправлены после создания задачи.{!emailDeliveryAvailable && ' Почтовая отправка пока не подключена.'}</small></section>}
           {editingId !== null && <p className="task-participant-hint">Участниками можно управлять в карточке задачи.</p>}
 
 
-          <div>
-            <button type="submit" disabled={saving}>
+        </form>
+          <div className="composer-actions">
+            <button type="submit" form={formId} disabled={saving}>
               {saving
                 ? 'Сохраняем…'
                 : editingId === null
@@ -540,7 +497,6 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
             <button type="button" onClick={closeEditor} disabled={saving}>Отмена</button>
           </div>
-        </form>
         {editorOpen && error && (
         <div className="form-error" role="alert">
           <p>{error}</p>
@@ -579,59 +535,17 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
 
           <label>
             <span className="visually-hidden">Статус</span>
-            <select
-              value={status}
-              onChange={(event) =>
-                setStatus(
-                  event.target.value as TaskStatus | ''
-                )
-              }
-            >
-              <option value="">Статус</option>
-              <option value="TODO">К выполнению</option>
-              <option value="IN_PROGRESS">В работе</option>
-              <option value="DONE">Выполнено</option>
-            </select>
+            <TaskSelect label="Статус" value={status} onChange={value => setStatus(value as TaskStatus | '')} options={[{value:'',label:'Статус'},...Object.entries(statusLabels).map(([value,label]) => ({value,label}))]} />
           </label>
 
           <label>
             <span className="visually-hidden">Приоритет</span>
-            <select
-              value={priority}
-              onChange={(event) =>
-                setPriority(
-                  event.target.value as TaskPriority | ''
-                )
-              }
-            >
-              <option value="">Приоритет</option>
-              <option value="LOW">Низкий</option>
-              <option value="MEDIUM">Средний</option>
-              <option value="HIGH">Высокий</option>
-            </select>
+            <TaskSelect label="Приоритет" value={priority} onChange={value => setPriority(value as TaskPriority | '')} options={[{value:'',label:'Приоритет'},...Object.entries(priorityLabels).map(([value,label]) => ({value,label,tone:`detail-priority--${value.toLowerCase()}`}))]} />
           </label>
 
           <label>
             <span className="visually-hidden">Проект</span>
-            <select
-              value={projectId}
-              onChange={(event) =>
-                setProjectId(event.target.value)
-              }
-              disabled={projectsLoading}
-            >
-              <option value="">
-                {projectsLoading
-                  ? 'Загрузка проектов…'
-                  : 'Проект'}
-              </option>
-
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
+            <TaskSelect label="Проект" search value={projectId} onChange={setProjectId} options={[{value:'',label:'Проект'},...projects.map(p => ({value:String(p.id),label:p.name}))]} />
           </label>
 
 
@@ -640,11 +554,11 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
           <div className="advanced-filters" hidden={!advancedFilters}>
           <label>
             Срок с
-            <input type="date" value={dueDateFrom} onChange={(event) => setDueDateFrom(event.target.value)} />
+            <DateInput label="Срок с" value={dueDateFrom} onChange={setDueDateFrom} />
           </label>
           <label>
             Срок по
-            <input type="date" value={dueDateTo} onChange={(event) => setDueDateTo(event.target.value)} />
+            <DateInput label="Срок по" value={dueDateTo} onChange={setDueDateTo} />
           </label>
           <div>
             <button type="submit" disabled={invalidDueDateRange}>Найти</button>

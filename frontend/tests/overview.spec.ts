@@ -1,3 +1,4 @@
+import { chooseDate } from './task-control.helpers'
 import { expect, test } from '@playwright/test'
 import { dashboardFixture, installDashboardMocks, tasksFixture } from './dashboard.fixture'
 
@@ -43,7 +44,7 @@ test('new-task link and sidebar calendar use existing editor and date filters', 
   await page.goto('/dashboard')
   await page.getByRole('link', { name: '+ Новая задача', exact: true }).click()
   const editor = page.getByRole('dialog', { name: 'Создать задачу' })
-  await expect(editor.getByLabel('Срок выполнения', { exact: true })).toHaveValue('')
+  await expect(editor.getByLabel('Срок выполнения', { exact: true })).toContainText('Без срока')
   await page.keyboard.press('Escape')
   await page.goto('/dashboard')
   await page.getByRole('gridcell', { name: /^2026-11-08,/ }).click()
@@ -89,7 +90,7 @@ test('keyboard move submits version and preserves other fields', async ({ page }
   await page.goto('/dashboard')
   await page.getByRole('button', { name: `Перенести задачу «${tasksFixture[0].title}»` }).click()
   const dialog = page.getByRole('dialog', { name: 'Перенести задачу', exact: true })
-  await dialog.getByLabel('Новый срок', { exact: true }).fill('2026-11-08')
+  await chooseDate(page, dialog.getByLabel('Новый срок', { exact: true }), '2026-11-08')
   await dialog.getByRole('button', { name: 'Перенести', exact: true }).click()
   await expect(dialog).not.toBeVisible()
   await expect(page.getByRole('region', { name: 'Завтра 1' }).locator('[data-task-id="1"]')).toBeVisible()
@@ -100,7 +101,7 @@ test('version conflict keeps the dialog and never pretends move succeeded', asyn
   await page.goto('/dashboard')
   await page.getByRole('button', { name: `Перенести задачу «${tasksFixture[0].title}»` }).click()
   const dialog = page.getByRole('dialog', { name: 'Перенести задачу', exact: true })
-  await dialog.getByLabel('Новый срок', { exact: true }).fill('2026-11-08')
+  await chooseDate(page, dialog.getByLabel('Новый срок', { exact: true }), '2026-11-08')
   await dialog.getByRole('button', { name: 'Перенести', exact: true }).click()
   await expect(dialog.getByRole('alert')).toHaveText('Задача уже изменена. Обновите доску перед повторным переносом.')
   await expect(dialog).toBeVisible()

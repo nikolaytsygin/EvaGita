@@ -1,3 +1,4 @@
+import { chooseDate } from './task-control.helpers'
 import { test, expect } from '@playwright/test'
 import { installDashboardMocks, tasksFixture, notificationsFixture } from './dashboard.fixture'
 
@@ -79,7 +80,7 @@ test('compact filters and account actions are operable with the keyboard', async
   await expect(page.getByRole('button', { name: 'Меню аккаунта' })).toBeFocused()
   await page.getByRole('button', { name: 'Фильтры' }).click()
   await expect(page.getByLabel('Срок с', { exact: true })).toBeVisible()
-  await page.getByLabel('Срок с', { exact: true }).fill('2026-11-20')
+  await chooseDate(page, page.getByLabel('Срок с', { exact: true }), '2026-11-20')
   await expect(page.getByRole('button', { name: 'Сбросить фильтр срока' })).toBeVisible()
 })
 
@@ -105,8 +106,8 @@ test('modal task editor preserves a 409 draft and replaces it only after confirm
   await page.goto('/tasks/1')
   await page.getByRole('button', { name: /Изменить задачу/ }).click()
   const editor = page.getByRole('dialog', { name: 'Редактирование задачи' })
-  await expect(editor.getByLabel('Срок выполнения', { exact: true })).toHaveValue('2026-11-20')
-  await editor.getByLabel('Срок выполнения', { exact: true }).fill('2026-11-21')
+  await expect(editor.getByLabel('Срок выполнения', { exact: true })).toContainText('20.11.2026')
+  await chooseDate(page, editor.getByLabel('Срок выполнения', { exact: true }), '2026-11-21')
   await editor.getByLabel('Название', { exact: true }).fill('Мой несохранённый текст')
   await editor.getByLabel('Ссылка на видеоконференцию').fill('https://meet.example.org/draft')
   await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
@@ -184,8 +185,8 @@ test('new task modal stays centered and shows the chosen date without tag contro
   const dialog = page.getByRole('dialog', { name: 'Создать задачу', exact: true })
   await expect(dialog).toBeVisible()
   const date = dialog.getByLabel('Срок выполнения', { exact: true })
-  await date.fill('2026-12-15')
-  await expect(date).toHaveValue('2026-12-15')
+  await chooseDate(page, date, '2026-12-15')
+  await expect(date).toContainText('15.12.2026')
   await date.focus()
   expect(await date.evaluate(el => getComputedStyle(el).color)).not.toBe('rgba(0, 0, 0, 0)')
   const box = (await dialog.boundingBox())!
@@ -255,7 +256,7 @@ test('expanded form persists resource links and renders safe text links after sa
   await page.getByRole('button', { name: '+ Новая задача', exact: true }).click()
   const editor = page.getByRole('dialog')
   await editor.getByLabel('Название', { exact: true }).fill('План https://plan.example.org/roadmap')
-  await editor.getByLabel('Описание', { exact: true }).fill('Материалы: https://docs.example.org/guide. И www.example.org')
+  await editor.getByRole('textbox', { name: 'Описание задачи', exact: true }).fill('Материалы: https://docs.example.org/guide. И www.example.org')
   await editor.getByLabel('Ссылка на видеоконференцию').fill('https://meet.example.org/room?key=a%20b')
   await editor.getByLabel('Ссылка на материал', { exact: true }).fill('https://files.example.org/doc#page=2')
   await editor.getByRole('button', { name: 'Создать задачу', exact: true }).click()

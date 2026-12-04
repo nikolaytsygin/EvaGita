@@ -1,3 +1,4 @@
+import { chooseDate } from './task-control.helpers'
 import { expect, test } from '@playwright/test'
 import { installDashboardMocks, tasksFixture } from './dashboard.fixture'
 
@@ -87,8 +88,8 @@ test('uses responsive workspace proportions without horizontal overflow', async 
 test('combines deadline range with a status filter and rejects inverted dates', async ({ page }) => {
   const filters = page.locator('.task-filters')
   await filters.getByRole('button', { name: 'Фильтры', exact: true }).click()
-  await filters.getByRole('combobox', { name: 'Статус', exact: true }).selectOption('TODO')
-  await page.getByLabel('Срок с', { exact: true }).fill('2026-11-01')
+  await filters.getByRole('combobox', { name: 'Статус', exact: true }).click(); await page.getByRole('option',{name:'К выполнению',exact:true}).click()
+  await chooseDate(page, page.getByLabel('Срок с', { exact: true }), '2026-11-01')
   const request = page.waitForRequest((request) => {
     const url = new URL(request.url())
     return url.pathname.endsWith('/api/tasks')
@@ -96,14 +97,14 @@ test('combines deadline range with a status filter and rejects inverted dates', 
       && url.searchParams.get('dueDateFrom') === '2026-11-01'
       && url.searchParams.get('dueDateTo') === '2026-11-10'
   })
-  await page.getByLabel('Срок по', { exact: true }).fill('2026-11-10')
+  await chooseDate(page, page.getByLabel('Срок по', { exact: true }), '2026-11-10')
   await request
-  await page.getByLabel('Срок с', { exact: true }).fill('2026-11-11')
+  await chooseDate(page, page.getByLabel('Срок с', { exact: true }), '2026-11-11')
   await expect(page.getByRole('alert')).toContainText('Начало диапазона срока')
   await expect(filters.getByRole('button', { name: 'Найти' })).toBeDisabled()
   await filters.getByRole('button', { name: 'Сбросить фильтры' }).click()
-  await expect(page.getByLabel('Срок с', { exact: true })).toHaveValue('')
-  await expect(page.getByLabel('Срок по', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Срок с', { exact: true })).toContainText('Без срока')
+  await expect(page.getByLabel('Срок по', { exact: true })).toContainText('Без срока')
 })
 
 test('opens task and project details through protected routes', async ({ page }) => {
@@ -187,22 +188,22 @@ test('calendar dates open Tasks with an exact deadline filter, including history
   await calendar.getByRole('gridcell', { name: '2026-11-07, задач: 1', exact: true }).click()
   await expect(page).toHaveURL('/tasks?dueDateFrom=2026-11-07&dueDateTo=2026-11-07')
   await expect(page.getByRole('heading', { name: 'Задачи', exact: true })).toBeVisible()
-  await expect(page.getByLabel('Срок с', { exact: true })).toHaveValue('2026-11-07')
-  await expect(page.getByLabel('Срок по', { exact: true })).toHaveValue('2026-11-07')
+  await expect(page.getByLabel('Срок с', { exact: true })).toContainText('07.11.2026')
+  await expect(page.getByLabel('Срок по', { exact: true })).toContainText('07.11.2026')
   await expect(list.getByRole('article')).toHaveCount(1)
   await expect(list.getByRole('link', { name: 'Закрыть квартальный отчёт', exact: true })).toBeVisible()
   expect(requests).toEqual(['?dueDateFrom=2026-11-07&dueDateTo=2026-11-07'])
   await page.reload()
-  await expect(page.getByLabel('Срок с', { exact: true })).toHaveValue('2026-11-07')
+  await expect(page.getByLabel('Срок с', { exact: true })).toContainText('07.11.2026')
   await expect(list.getByRole('article')).toHaveCount(1)
   await calendar.getByRole('gridcell', { name: '2026-11-10, задач: 1', exact: true }).click()
   await expect(page).toHaveURL('/tasks?dueDateFrom=2026-11-10&dueDateTo=2026-11-10')
   await expect(list.getByRole('link', { name: 'Подготовить встречу команды', exact: true })).toBeVisible()
   await page.goBack()
-  await expect(page.getByLabel('Срок с', { exact: true })).toHaveValue('2026-11-07')
+  await expect(page.getByLabel('Срок с', { exact: true })).toContainText('07.11.2026')
   await expect(list.getByRole('link', { name: 'Закрыть квартальный отчёт', exact: true })).toBeVisible()
   await page.goForward()
-  await expect(page.getByLabel('Срок с', { exact: true })).toHaveValue('2026-11-10')
+  await expect(page.getByLabel('Срок с', { exact: true })).toContainText('10.11.2026')
   await expect(list.getByRole('article')).toHaveCount(1)
 })
 
@@ -228,12 +229,12 @@ test('calendar keyboard navigation includes completed tasks and dates without ta
 
 test('clearing a calendar date removes it from the URL and reload does not restore it', async ({ page }) => {
   await page.goto('/tasks?dueDateFrom=2026-11-07&dueDateTo=2026-11-07')
-  await expect(page.getByLabel('Срок с', { exact: true })).toHaveValue('2026-11-07')
+  await expect(page.getByLabel('Срок с', { exact: true })).toContainText('07.11.2026')
   await page.getByRole('button', { name: 'Сбросить фильтр срока', exact: true }).click()
   await expect(page).toHaveURL('/tasks')
-  await expect(page.getByLabel('Срок с', { exact: true })).toHaveValue('')
-  await expect(page.getByLabel('Срок по', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Срок с', { exact: true })).toContainText('Без срока')
+  await expect(page.getByLabel('Срок по', { exact: true })).toContainText('Без срока')
   await page.reload()
-  await expect(page.getByLabel('Срок с', { exact: true })).toHaveValue('')
-  await expect(page.getByLabel('Срок по', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Срок с', { exact: true })).toContainText('Без срока')
+  await expect(page.getByLabel('Срок по', { exact: true })).toContainText('Без срока')
 })
