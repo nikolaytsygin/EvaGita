@@ -18,7 +18,7 @@ for (const width of [1440, 1366, 1024, 360]) for (const theme of ['dark', 'light
   await page.screenshot({ path: info.outputPath('property-row.png'), fullPage: true })
   for (const name of ['статус', 'срок', 'приоритет', 'проект']) {
     await page.getByRole(name === 'срок' ? 'button' : 'combobox', { name: `Изменить: ${name}`, exact: true }).click()
-    const picker = page.locator(name === 'срок' ? '.detail-picker' : '.task-control-popover:popover-open'); await expect(picker).toBeVisible()
+    const picker = page.locator('.task-control-popover:popover-open'); await expect(picker).toBeVisible()
     const box = await picker.boundingBox(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(width)
     await page.keyboard.press('Escape')
   }

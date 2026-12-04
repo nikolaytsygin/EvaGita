@@ -37,3 +37,7 @@ Owner card shows three equal rows without a visible group heading: Видеок�
 ## Форма задачи, календари и единые меню — 4 декабря2026
 
 Форма создания/общего редактирования использует встроенный rich editor,4 равные controls и подготовленные email-приглашения. API остаётся прежним: description + descriptionDocument, date-only dueDate, status/priority/projectId и3URL. Draft participants только локальный список email без account lookup; POST отправляет deduplicated participantEmails не более20, до POST письма не отправляются. Даты выбираются календарём (Сегодня/Без срока), срок в inline карточке сохраняется сразу после выбора; перенос задачи на доске подтверждается существующей кнопкой Перенести. Dropdown statuses/priorities/projects используют общий popover, outside/Escape/keyboard dismissal и reduced-motion. СхемаV16 и права участников не меняются.
+
+## Единая страница задачи — 4 декабря2026
+
+Owner detail следует порядку composer: описание,4metadata controls,3resource cards,полноширинные участники. Due date использует тот же DateInput/native top-layer popover и сохраняется сразу после выбора; disabled при in-flight/content draft. Существующий большой rich editor открывается карандашом, сохраняет plain/document и409/draft protections. Общий modal page lock для editor/task form/revocation сохраняет и восстанавливает body/root styles и scroll position, поддерживает вложенные locks. API, schemaV16, permissions, notify flag и безопасные URL anchors неизменны.

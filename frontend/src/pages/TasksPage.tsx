@@ -1,3 +1,4 @@
+import { useModalPageLock } from '../hooks/useModalPageLock'
 import { emailDeliveryAvailable } from '../emailDelivery'
 import SharedTasks from '../components/SharedTasks'
 import LinkifiedText from '../components/LinkifiedText'
@@ -70,6 +71,7 @@ export function TaskWorkspace({ dashboard, detailTask }: { dashboard: boolean; d
   const formId = useId()
   const [editorOpen, setEditorOpen] = useState(() => searchParams.get('create') === '1')
   const [editorDirty, setEditorDirty] = useState(false)
+  useModalPageLock(editorOpen)
   const [tasks, setTasks] = useState<Task[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [form, setForm] = useState<TaskRequest>(() => {

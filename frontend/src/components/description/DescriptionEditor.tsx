@@ -1,3 +1,4 @@
+import { useModalPageLock } from '../../hooks/useModalPageLock'
 import { useEffect, useRef, useState, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { EditorContent, useEditor } from '@tiptap/react'
@@ -13,8 +14,9 @@ export default function DescriptionEditor({ inline = false, title, text, documen
   const selection = useRef({ from: 1, to: 1 })
   const [initial] = useState(() => initialDocument(text, document))
   const editor = useEditor({ extensions: [StarterKit.configure({ heading: { levels: [2, 3] }, trailingNode: false, link: { openOnClick: false, protocols: ['http', 'https'], isAllowedUri: url => Boolean(httpHref(url)) } }), TextStyle, FontFamily, FontSize, TaskList, TaskItem.configure({ nested: true })], content: initial, shouldRerenderOnTransaction: true, autofocus: inline ? false : 'start', onUpdate: ({ editor }) => { setDirty(true); const doc = serializeDocument(editor.getJSON()), plain = plainText(editor.getJSON()); if (doc.length > 200000 || plain.length > 100000) setSizeError('Описание слишком большое. Сократите текст или форматирование.'); else setSizeError(''); if (inline) onSave(plain, doc) }, onSelectionUpdate: ({ editor }) => { if (editor.view.hasFocus()) selection.current = { from: editor.state.selection.from, to: editor.state.selection.to } }, editorProps: { attributes: { role: 'textbox', 'aria-label': 'Описание задачи', 'aria-multiline': 'true', class: 'rich-document' } } })
+  useModalPageLock(!inline && Boolean(editor))
   useEffect(() => { editor?.setEditable(!busy, false) }, [editor, busy])
-  useEffect(() => { if (!editor || inline) return; const el = dialog.current; el?.showModal(); const previous = window.document.body.style.overflow; window.document.body.style.overflow = 'hidden'; return () => { el?.close(); window.document.body.style.overflow = previous } }, [editor, inline])
+  useEffect(() => { if (!editor || inline) return; const el = dialog.current; el?.showModal(); return () => { el?.close() } }, [editor, inline])
   useEffect(() => { const unload = (e: BeforeUnloadEvent) => { if (dirty && !inline) { e.preventDefault(); e.returnValue = '' } }; window.addEventListener('beforeunload', unload); return () => window.removeEventListener('beforeunload', unload) }, [dirty, inline])
   function close() { if (!busy && (!dirty || window.confirm('Закрыть редактор и потерять несохранённые изменения?'))) onClose() }
   const tool = (label: string, glyph: string, action: () => void, active = false, disabled = false) => <button type="button" title={label} aria-label={label} aria-pressed={active} disabled={busy || disabled} onClick={() => { editor?.commands.setTextSelection(selection.current); action() }}>{glyph}</button>

@@ -17,7 +17,7 @@ async function setup(page: Page) {
 }
 for (const name of ['статус', 'срок', 'приоритет', 'проект']) test(`dismiss ${name} outside, Escape and focus; inside clicks stay open`, async ({ page }) => {
   const writes = await setup(page)
-  const trigger = page.getByRole(name === 'срок' ? 'button' : 'combobox', { name: `Изменить: ${name}`, exact: true }); const popup = page.locator(name === 'срок' ? '.detail-picker' : '.task-control-popover:popover-open')
+  const trigger = page.getByRole(name === 'срок' ? 'button' : 'combobox', { name: `Изменить: ${name}`, exact: true }); const popup = page.locator('.task-control-popover:popover-open')
   await trigger.click(); await expect(popup).toBeVisible(); await popup.click({ position: { x: 4, y: 4 } }); await expect(popup).toBeVisible()
   await page.getByRole('heading', { level: 1 }).click(); await expect(popup).toHaveCount(0)
   await trigger.click(); await page.keyboard.press('Escape'); await expect(popup).toHaveCount(0); await expect(trigger).toBeFocused()
